@@ -304,7 +304,7 @@ public sealed class ColorPanicMode : IMinigameMode
 		// Eliminate players who fell into the void
 		foreach ( var p in activePlayers.ToList() )
 		{
-			if ( p.WorldPosition.z < -170f )
+			if ( p.WorldPosition.z < ArenaBuilder.CurrentKillZ )
 				gm.EliminatePlayer( p, $"{p.PlayerName} stand auf der falschen Farbe!" );
 		}
 
@@ -397,7 +397,7 @@ public sealed class TileDropMode : IMinigameMode
 
 		foreach ( var p in activePlayers.ToList() )
 		{
-			if ( p.WorldPosition.z < -180f )
+			if ( p.WorldPosition.z < ArenaBuilder.CurrentKillZ )
 				gm.EliminatePlayer( p, $"{p.PlayerName} ist durchgebrochen!" );
 		}
 

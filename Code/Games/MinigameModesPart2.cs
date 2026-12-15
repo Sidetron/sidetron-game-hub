@@ -11,9 +11,11 @@ public sealed class KingOfTheHillMode : IMinigameMode
 	private TimeSince _scoreTick;
 	private int _zoneIndex;
 	private const float ZoneRadius = 155f;
+	private readonly Dictionary<Guid, Guid> _lastShover = new();
 
 	public void OnRoundStart( GameHubManager gm, List<HubPlayer> activePlayers )
 	{
+		_lastShover.Clear();
 		gm.RoundTimer = 45f;
 		_zoneIndex = 0;
 		_zoneMoveTimer = 14f;
@@ -47,10 +49,32 @@ public sealed class KingOfTheHillMode : IMinigameMode
 			gm.SetBanner( "DIE GOLD-ZONE IST GEWANDERT!", 1.8f );
 		}
 
+		// Void kill check (especially important on open/custom maps or after shoves!)
+		foreach ( var p in activePlayers.ToList() )
+		{
+			if ( p.WorldPosition.z < ArenaBuilder.CurrentKillZ )
+			{
+				if ( _lastShover.TryGetValue( p.GameObject.Id, out var shoverId ) )
+				{
+					var shover = activePlayers.FirstOrDefault( x => x.GameObject.Id == shoverId && x.IsInRound );
+					if ( shover.IsValid() && shover != p )
+					{
+						gm.AwardPoints( shover, 80 );
+						gm.BroadcastUiSfx( HubAudioManager.SfxCoin, 1.2f );
+						gm.EliminatePlayer( p, $"{shover.PlayerName} schubst {p.PlayerName} ins Void! (+80)" );
+						continue;
+					}
+				}
+				gm.EliminatePlayer( p, $"{p.PlayerName} ist ins Void gestürzt!" );
+			}
+		}
+
+		var alive = activePlayers.Where( p => p.IsInRound ).ToList();
+
 		if ( _scoreTick >= 0.5f )
 		{
 			_scoreTick = 0f;
-			foreach ( var p in activePlayers )
+			foreach ( var p in alive )
 			{
 				var d = (p.WorldPosition - gm.ObjectivePosition).WithZ( 0f ).Length;
 				if ( d <= ZoneRadius && MathF.Abs( p.WorldPosition.z - gm.ObjectivePosition.z ) < 80f )
@@ -60,15 +84,18 @@ public sealed class KingOfTheHillMode : IMinigameMode
 			}
 		}
 
-		var leader = activePlayers.OrderByDescending( p => p.RoundPoints ).FirstOrDefault();
+		var leader = gm.GetAllPlayers().Where( p => p.WantsToPlay ).OrderByDescending( p => p.RoundPoints ).FirstOrDefault();
 		gm.LiveObjectiveText = $"KING OF THE HILL · {MathF.Max( 0f, gm.RoundTimer.Relative ):0.0}s";
 		gm.LiveSubText = leader.IsValid()
 			? $"Führung: {leader.PlayerName} ({leader.RoundPoints} Pkt) · Linksklick = Schubser!"
 			: "Halte die goldene Zone!";
 
-		if ( gm.RoundTimer <= 0f )
+		if ( alive.Count <= 1 || gm.RoundTimer <= 0f )
 		{
-			gm.FinishRound( leader, 200 );
+			var winner = alive.Count == 1 && gm.RoundTimer > 0f
+				? alive[0]
+				: leader ?? alive.FirstOrDefault();
+			gm.FinishRound( winner, 200 );
 		}
 	}
 
@@ -84,6 +111,7 @@ public sealed class KingOfTheHillMode : IMinigameMode
 			var push = (target.WorldPosition - actor.WorldPosition).WithZ( 0f );
 			push = push.LengthSquared > 0.01f ? push.Normal : aimDir;
 			target.ApplyKnockback( push * 520f + Vector3.Up * 210f );
+			_lastShover[target.GameObject.Id] = actor.GameObject.Id;
 			gm.AwardPoints( actor, 10 );
 			gm.BroadcastWorldSfx( HubAudioManager.SfxShove, target.WorldPosition );
 			gm.BroadcastEnergyRing( target.WorldPosition + Vector3.Up * 40f, new Color( 1f, 0.84f, 0.16f, 1f ), 3.4f );

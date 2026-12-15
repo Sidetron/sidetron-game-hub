@@ -306,6 +306,8 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 			p.IsInRound = p.WantsToPlay;
 		}
 
+		RescueLobbyVoidPlayers( all );
+
 		if ( ready.Count >= MinPlayersToStart )
 			BeginVoting( all );
 	}
@@ -392,6 +394,8 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 
 		foreach ( var p in all )
 			p.IsSpectating = !p.WantsToPlay;
+
+		RescueLobbyVoidPlayers( all );
 
 		var options = GetVoteOptions();
 		if ( options.Count == 1 && PhaseTimer.Relative > 4.0f )
@@ -510,6 +514,81 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		}
 
 		_currentMode.OnRoundTick( this, aliveInRound, Time.Delta );
+
+		if ( Phase == HubPhase.Playing )
+			EnforceUniversalVoidKill();
+	}
+
+	private void RescueLobbyVoidPlayers( List<HubPlayer> all )
+	{
+		var killZ = ArenaBuilder.CurrentKillZ;
+		var arena = ArenaBuilder.Instance;
+		foreach ( var p in all )
+		{
+			if ( !p.IsValid() || p.IsSpectating )
+				continue;
+
+			if ( p.WorldPosition.z < killZ )
+			{
+				var sp = arena.IsValid()
+					? arena.GetSpawnTransform( Random.Shared.Int( 0, 11 ) )
+					: new Transform( new Vector3( 0, 0, 24 ), Rotation.Identity, 1f );
+				p.TeleportTo( sp.Position, sp.Rotation );
+			}
+		}
+	}
+
+	private void EnforceUniversalVoidKill()
+	{
+		var killZ = ArenaBuilder.CurrentKillZ;
+		var alive = GetAliveRoundPlayers();
+		var isRespawnMode = ActiveArenaGame is MinigameId.ChaosEvent or MinigameId.GunGameSprint or MinigameId.LaserTag;
+		var anyEliminated = false;
+
+		foreach ( var p in alive )
+		{
+			if ( p.WorldPosition.z >= killZ )
+				continue;
+
+			if ( isRespawnMode )
+			{
+				BroadcastUiSfx( HubAudioManager.SfxEliminate );
+				SetBanner( $"{p.PlayerName} ist ins Void gestürzt!", 1.5f );
+				p.Health = 100;
+				var sp = ArenaBuilder.Instance.IsValid()
+					? ArenaBuilder.Instance.GetSpawnTransform( Random.Shared.Int( 0, 11 ) )
+					: new Transform( new Vector3( 0, 0, 24 ), Rotation.Identity, 1f );
+				p.TeleportTo( sp.Position, sp.Rotation );
+				GrantSpawnProtection( p );
+			}
+			else
+			{
+				if ( p.HasCrown )
+				{
+					ObjectiveHolderId = Guid.Empty;
+					ObjectiveHolderName = string.Empty;
+					ObjectivePosition = new Vector3( 0, 0, 62 );
+				}
+				if ( p.HasBomb )
+				{
+					ObjectiveHolderId = Guid.Empty;
+				}
+
+				EliminatePlayer( p, $"{p.PlayerName} ist ins Void gestürzt!" );
+				anyEliminated = true;
+			}
+		}
+
+		if ( anyEliminated && Phase == HubPhase.Playing && !isRespawnMode )
+		{
+			var remaining = GetAliveRoundPlayers();
+			if ( remaining.Count <= 1 && ReadyPlayerCount >= 2 )
+			{
+				var winner = remaining.FirstOrDefault()
+					?? GetAllPlayers().Where( p => p.WantsToPlay ).OrderByDescending( p => p.RoundPoints ).FirstOrDefault();
+				FinishRound( winner, 200 );
+			}
+		}
 	}
 
 	public void FinishRound( HubPlayer winner, int winBonus )
