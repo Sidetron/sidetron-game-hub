@@ -988,14 +988,15 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		crownLight.Radius = 260f;
 		crownLight.Shadows = false;
 
-		// 3D Overhead Nameplate
+		// 3D Overhead Nameplate & HP Bar
 		var uiGo = new GameObject( true, "OverheadUI" );
 		uiGo.SetParent( root, false );
-		uiGo.LocalPosition = new Vector3( 0, 0, 86 );
+		uiGo.LocalPosition = new Vector3( 0, 0, 96 );
+		uiGo.LocalScale = new Vector3( 2.4f );
 		var wp = uiGo.AddComponent<WorldPanel>();
 		wp.Billboard = TextRenderer.BillboardMode.Always;
-		wp.PanelSize = new Vector2( 380f, 115f );
-		wp.RenderScale = 0.22f;
+		wp.PanelSize = new Vector2( 460f, 180f );
+		wp.RenderScale = 1.0f;
 		wp.Lighting = false;
 		uiGo.AddComponent<PlayerOverheadPanel>();
 

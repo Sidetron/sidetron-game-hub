@@ -481,7 +481,7 @@ public sealed class ArenaBuilder : Component
 
 			SpawnVoteSign(
 				vm.IsWardrobePad ? "CustomWardrobeSign" : $"CustomVoteSign_{vm.SlotIndex}",
-				vm.WorldPosition + new Vector3( 0f, 0f, 145f ),
+				vm.WorldPosition + new Vector3( 0f, 0f, 110f ),
 				vp.SlotIndex,
 				vm.IsWardrobePad
 			);
@@ -609,7 +609,7 @@ public sealed class ArenaBuilder : Component
 			pLight.Shadows = false;
 
 			// Floating 3D WorldPanel signboard above each pad!
-			SpawnVoteSign( $"VoteSign_{i}", pos + new Vector3( 0f, 110f, 130f ), i, isWardrobe: false );
+			SpawnVoteSign( $"VoteSign_{i}", pos + new Vector3( 0f, 95f, 105f ), i, isWardrobe: false );
 		}
 
 		// AVATAR WARDROBE PEDESTAL on the East Wing (X = +560, Y = -80)
@@ -622,7 +622,7 @@ public sealed class ArenaBuilder : Component
 		wLight.LightColor = new Color( 1f, 0.82f, 0.18f, 1f );
 		wLight.Radius = 380f;
 		wLight.Shadows = false;
-		SpawnVoteSign( "WardrobeSign", wPos + new Vector3( 110f, 0f, 135f ), 0, isWardrobe: true );
+		SpawnVoteSign( "WardrobeSign", wPos + new Vector3( 95f, 0f, 105f ), 0, isWardrobe: true );
 
 		// MINI LOBBY PARKOUR & JUMP PADS on West & South Wings
 		SpawnJumpPad( "LobbyJumpW1", new Vector3( -580, -140, 6 ), 660f, 200f );
@@ -1228,11 +1228,12 @@ public sealed class ArenaBuilder : Component
 		go.SetParent( _arenaRoot, false );
 		go.NetworkMode = NetworkMode.Never;
 		go.WorldPosition = pos;
+		go.LocalScale = new Vector3( 4.5f );
 
 		var wp = go.AddComponent<WorldPanel>();
 		wp.Billboard = TextRenderer.BillboardMode.Always;
-		wp.PanelSize = new Vector2( 420f, 190f );
-		wp.RenderScale = 0.28f;
+		wp.PanelSize = new Vector2( 740f, 380f );
+		wp.RenderScale = 1.0f;
 		wp.Lighting = false;
 
 		var sign = go.AddComponent<VotePadSign>();
