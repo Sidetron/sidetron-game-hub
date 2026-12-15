@@ -343,6 +343,7 @@ use Pterodactyl\Models\Allocation;
 use Pterodactyl\Models\Egg;
 use Pterodactyl\Models\Server;
 use Pterodactyl\Services\Servers\ServerCreationService;
+use Pterodactyl\Services\Servers\ReinstallServerService;
 
 try {
 
@@ -351,7 +352,14 @@ $sboxDisk = (int) getenv('AUTO_SBOX_DISK');
 
 $existing = Server::query()->where('name', 'Sidetron Game Hub')->first();
 if ($existing) {
-    echo "[ OK ] Server 'Sidetron Game Hub' existiert bereits (UUID: {$existing->uuidShort})!\n";
+    $volDir = "/var/lib/pterodactyl/volumes/{$existing->uuid}";
+    if (file_exists("{$volDir}/sbox-server.exe") || !file_exists("{$volDir}/sbox-server")) {
+        echo "[INFO] Altes Windows/Wine-Setup erkannt — starte automatisch Reinstall auf nativen Linux-Server...\n";
+        app(ReinstallServerService::class)->handle($existing);
+        echo "[ OK ] Reinstall fuer 'Sidetron Game Hub' (UUID: {$existing->uuidShort}) gestartet!\n";
+    } else {
+        echo "[ OK ] Server 'Sidetron Game Hub' existiert bereits (UUID: {$existing->uuidShort})!\n";
+    }
     exit(0);
 }
 
