@@ -507,6 +507,13 @@ configure_firewall_and_egg() {
   if [[ -f "${EGG_SRC}" ]]; then
     cp "${EGG_SRC}" "${EGG_DST}"
     log_ok "s&box Pterodactyl Egg kopiert nach: ${EGG_DST}"
+  else
+    log_info "Lade s&box Pterodactyl Egg direkt von GitHub nach ${EGG_DST} herunter..."
+    if curl -fsSL "https://raw.githubusercontent.com/Sidetron/sidetron-game-hub/main/server-installer/egg-sidetron-sbox-server.json" -o "${EGG_DST}"; then
+      log_ok "s&box Pterodactyl Egg heruntergeladen nach: ${EGG_DST}"
+    else
+      log_warn "Egg konnte nicht automatisch geladen werden — bitte manuell aus dem Repo herunterladen."
+    fi
   fi
 }
 

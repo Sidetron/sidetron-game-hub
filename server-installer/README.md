@@ -17,15 +17,15 @@ Mit diesem Installer richtest du auf einem **frischen Linux Root-Server (Ubuntu 
 
 ---
 
-## Schritt 1: Installer auf dem Root-Server starten
+## Schritt 1: Installer auf dem Root-Server starten (1-Zeilen-Befehl)
 
-Verbinde dich per **SSH** als `root` auf deinen frischen Root-Server und kopiere den Ordner `server-installer/` auf den Server (oder klone dein Repo):
+Verbinde dich per **SSH** als `root` auf deinen frischen Root-Server und führe einfach diesen einen Befehl aus *(kein GitHub-Login / API-Key nötig)*:
 
 ```bash
-cd server-installer
-chmod +x install-pterodactyl-sbox.sh
-sudo bash install-pterodactyl-sbox.sh
+curl -fsSLO https://raw.githubusercontent.com/Sidetron/sidetron-game-hub/main/server-installer/install-pterodactyl-sbox.sh && sudo bash install-pterodactyl-sbox.sh
 ```
+
+Der Installer lädt auch die **`egg-sidetron-sbox-server.json`** automatisch nach `/root/egg-sidetron-sbox-server.json` herunter!
 
 Wähle im Menü **`[1] Komplett-Installation`** und gib deine Domain (oder Server-IP), Admin-E-Mail und dein Admin-Passwort ein.
 
