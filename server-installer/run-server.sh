@@ -75,6 +75,9 @@ ARGS=(
   +hostname "${SERVER_NAME:-Sidetron Game Hub}"
   +port "${SERVER_PORT:-27015}"
   +net_query_port "${QUERY_PORT:-27016}"
+  # Without this, s&box only accepts connections via the Steam relay
+  # (connect <SteamID>); with 0 it binds the game port -> "connect IP:27015" works.
+  +net_hide_address 0
 )
 
 if [ -n "${STEAM_TOKEN:-}" ]; then
