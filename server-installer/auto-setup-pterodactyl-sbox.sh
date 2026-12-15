@@ -353,12 +353,37 @@ $sboxDisk = (int) getenv('AUTO_SBOX_DISK');
 $existing = Server::query()->where('name', 'Sidetron Game Hub')->first();
 if ($existing) {
     $volDir = "/var/lib/pterodactyl/volumes/{$existing->uuid}";
-    if (file_exists("{$volDir}/sbox-server.exe") || !file_exists("{$volDir}/sbox-server") || !file_exists("{$volDir}/start-sidetron-sbox.sh")) {
-        echo "[INFO] Altes Windows/Wine-Setup erkannt — starte automatisch Reinstall auf nativen Linux-Server...\n";
+    if (file_exists("{$volDir}/sbox-server.exe") || !file_exists("{$volDir}/sbox-server")) {
+        echo "[INFO] Altes oder unvollstaendiges Setup erkannt — starte automatisch Reinstall auf nativen Linux-Server...\n";
         app(ReinstallServerService::class)->handle($existing);
         echo "[ OK ] Reinstall fuer 'Sidetron Game Hub' (UUID: {$existing->uuidShort}) gestartet!\n";
     } else {
-        echo "[ OK ] Server 'Sidetron Game Hub' existiert bereits (UUID: {$existing->uuidShort})!\n";
+        $launcher = <<<'LAUNCHER'
+#!/usr/bin/env bash
+set -euo pipefail
+cd /home/container
+
+if [ "${AUTO_UPDATE:-1}" = "1" ] && command -v git >/dev/null 2>&1 && [ -d /home/container/projects/sidetron-game-hub/.git ]; then
+  echo '[Sidetron s&box] Pruefe auf Sidetron Game Hub Updates...'
+  git -C /home/container/projects/sidetron-game-hub pull --ff-only || true
+fi
+
+if [ -f /home/container/projects/sidetron-game-hub/server-installer/run-server.sh ]; then
+  exec bash /home/container/projects/sidetron-game-hub/server-installer/run-server.sh
+fi
+
+export TERM="${TERM:-xterm-256color}"
+export COLUMNS=120
+export LINES=40
+stty rows 40 cols 120 2>/dev/null || true
+
+exec /home/container/sbox-server +hostname "${SERVER_NAME:-Sidetron Game Hub}" +game "${GAME_IDENT:-/home/container/projects/sidetron-game-hub/sidetron_game_hub.sbproj}" +port "${SERVER_PORT:-27015}" +net_query_port "${QUERY_PORT:-27016}"
+LAUNCHER;
+        file_put_contents("{$volDir}/start-sidetron-sbox.sh", $launcher);
+        chmod("{$volDir}/start-sidetron-sbox.sh", 0755);
+        chown("{$volDir}/start-sidetron-sbox.sh", 'pterodactyl');
+        @chgrp("{$volDir}/start-sidetron-sbox.sh", 'pterodactyl');
+        echo "[ OK ] Start-Script fuer 'Sidetron Game Hub' (UUID: {$existing->uuidShort}) aktualisiert (kein Reinstall noetig)!\n";
     }
     exit(0);
 }

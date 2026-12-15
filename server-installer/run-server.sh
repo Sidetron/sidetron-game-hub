@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /home/container
+
+# Fix fuer Pterodactyl PTY mit rows=0 (verhindert .NET ArgumentOutOfRangeException: top = -4)
+export TERM="${TERM:-xterm-256color}"
+export COLUMNS=120
+export LINES=40
+stty rows 40 cols 120 2>/dev/null || true
+
+# Steamworks SDK Symlink (laut offizieller Facepunch s&box Doku erforderlich)
+mkdir -p "${HOME}/.steam/sdk64"
+if [ -f /home/container/steamcmd/linux64/steamclient.so ]; then
+  ln -sf /home/container/steamcmd/linux64/steamclient.so "${HOME}/.steam/sdk64/steamclient.so"
+elif [ -f /home/container/linux64/steamclient.so ]; then
+  ln -sf /home/container/linux64/steamclient.so "${HOME}/.steam/sdk64/steamclient.so"
+fi
+
+if [ "${AUTO_UPDATE:-1}" = "1" ]; then
+  if [ -x /home/container/steamcmd/steamcmd.sh ]; then
+    echo '[Sidetron s&box] Pruefe auf s&box Server-Updates (App ID 1892930, Linux)...'
+    BETA_FLAG=""
+    if [ -n "${STEAM_BRANCH:-}" ] && [ "${STEAM_BRANCH}" != "public" ]; then
+      BETA_FLAG="-beta ${STEAM_BRANCH}"
+    fi
+    /home/container/steamcmd/steamcmd.sh \
+      +@sSteamCmdForcePlatformType linux \
+      +force_install_dir /home/container \
+      +login anonymous \
+      +app_update 1892930 ${BETA_FLAG} \
+      +quit || echo '[WARN] SteamCMD Update fehlgeschlagen, starte bestehende Version...'
+  fi
+fi
+
+if [ ! -f /home/container/sbox-server ]; then
+  echo '[FEHLER] Nativer Linux sbox-server wurde nicht gefunden! Bitte fuehre im Panel Settings -> Reinstall Server aus.'
+  exit 1
+fi
+chmod +x /home/container/sbox-server 2>/dev/null || true
+
+GAME_ARG="${GAME_IDENT:-/home/container/projects/sidetron-game-hub/sidetron_game_hub.sbproj}"
+if [[ "${GAME_ARG}" == *.sbproj && "${GAME_ARG}" != /* ]]; then
+  GAME_ARG="/home/container/${GAME_ARG}"
+fi
+
+ARGS=(
+  +hostname "${SERVER_NAME:-Sidetron Game Hub}"
+  +game "${GAME_ARG}"
+  +port "${SERVER_PORT:-27015}"
+  +net_query_port "${QUERY_PORT:-27016}"
+)
+
+if [ -n "${STEAM_TOKEN:-}" ]; then
+  ARGS+=(+net_game_server_token "${STEAM_TOKEN}")
+fi
+
+if [ -n "${EXTRA_ARGS:-}" ]; then
+  # shellcheck disable=SC2206
+  ARGS+=(${EXTRA_ARGS})
+fi
+
+echo "[Sidetron s&box] Starte ./sbox-server ${ARGS[*]}"
+exec /home/container/sbox-server "${ARGS[@]}"
