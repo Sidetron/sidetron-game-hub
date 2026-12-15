@@ -1,0 +1,18 @@
+{
+  "UI": true,
+  "Volume": "0.95",
+  "Pitch": "0.97,1.03,0",
+  "Decibels": 75,
+  "SelectionMode": "Random",
+  "Sounds": [
+    "sounds/sfx/kill_confirm.vsnd"
+  ],
+  "Occlusion": false,
+  "AirAbsorption": false,
+  "Transmission": false,
+  "OcclusionRadius": 64,
+  "DistanceAttenuation": false,
+  "Distance": 1500,
+  "__references": [],
+  "__version": 0
+}

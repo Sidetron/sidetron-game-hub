@@ -29,6 +29,18 @@
 	var localHasCrown = local.IsValid() && !localSpectating && local.HasCrown;
 	var localShielded = local.IsValid() && !localSpectating && local.IsSpawnProtected;
 	var localShieldRem = localShielded ? MathF.Max( 0f, local.SpawnProtectionUntil.Relative ) : 0f;
+	var localDamaged = local.IsValid() && !localSpectating && local.DamageFlashUntil > 0f;
+	var localAiming = local.IsValid() && !localSpectating && local.IsAiming;
+	var localScoped = local.IsValid() && !localSpectating && local.IsSniperScoped;
+	var localOnEnemy = local.IsValid() && !localSpectating && local.IsCrosshairOnEnemy;
+	var localSpreadPx = local.IsValid()
+		? (int)MathF.Round( (localAiming ? 4f : 9f) + local.CrosshairSpread * 12f )
+		: 9;
+	var showHitmarker = local.IsValid() && !localSpectating && local.HitmarkerUntil > 0f;
+	var hitType = local.IsValid() ? local.LastHitmarkerType : 0;
+	var hitDmg = local.IsValid() ? local.LastHitDamage : 0;
+	var hitLabel = local.IsValid() ? local.LastHitLabel : string.Empty;
+	var showKillToast = local.IsValid() && !localSpectating && local.KillBannerUntil > 0f && !string.IsNullOrEmpty( local.LastKillFeedText );
 	var isRedLight = phase == HubPhase.Playing && gm.ActiveArenaGame == MinigameId.RedLightGreenLight && gm.TrafficLightState == 2 && !localSpectating;
 	var musicMuted = HubAudioManager.Instance?.IsMusicMuted ?? false;
 
@@ -36,6 +48,7 @@
 	var wepSpec = WeaponCatalog.Get( equippedWep );
 	var showCrosshair = local.IsValid() && !localSpectating && !showWardrobe && !showScoreboard
 		&& (equippedWep != WeaponId.None || gm.ActiveMap == MapId.HubPlaza);
+	var crossColor = localOnEnemy ? "#ff3b30" : (localAiming ? "#ffffff" : wepSpec.AccentHex);
 
 	var dashRem = local.IsValid() ? MathF.Max( 0f, local.DashCooldownRemaining.Relative ) : 0f;
 	var dashTotal = local.IsValid() ? MathF.Max( 0.1f, local.DashCooldown ) : 3.0f;
@@ -50,7 +63,11 @@
 
 <root class="@(localHasBomb ? "has-bomb" : "")">
 
-	@if ( localHasBomb )
+	@if ( localDamaged )
+	{
+		<div class="damage-vignette"></div>
+	}
+	else if ( localHasBomb )
 	{
 		<div class="bomb-vignette"></div>
 	}
@@ -67,6 +84,19 @@
 		<div class="shield-vignette"></div>
 	}
 
+	@* Sniper Scope Overlay when holding RMB with Rail-Sniper *@
+	@if ( localScoped && !showWardrobe && !showScoreboard )
+	{
+		<div class="sniper-scope">
+			<div class="scope-ring">
+				<div class="scope-h"></div>
+				<div class="scope-v"></div>
+				<div class="scope-dot" style="background-color: @(localOnEnemy ? "#ff3b30" : "#38bdf8");"></div>
+				<label class="scope-tag">RAIL-SNIPER · 3.0x</label>
+			</div>
+		</div>
+	}
+
 	@if ( localShielded && !showWardrobe && !showScoreboard )
 	{
 		<div class="shield-pill">
@@ -75,9 +105,42 @@
 		</div>
 	}
 
-	@if ( showCrosshair )
+	@* Dynamic 4-Tick Tactical Crosshair + Hitmarker Feedback *@
+	@if ( showCrosshair && !localScoped )
 	{
-		<div class="crosshair" style="border-color: @wepSpec.AccentHex;"></div>
+		<div class="crosshair-wrap @(localAiming ? "aiming" : "") @(localOnEnemy ? "on-enemy" : "")">
+			<div class="ch-dot" style="background-color: @crossColor;"></div>
+			<div class="ch-tick ch-t" style="background-color: @crossColor; margin-bottom: @(localSpreadPx)px;"></div>
+			<div class="ch-tick ch-b" style="background-color: @crossColor; margin-top: @(localSpreadPx)px;"></div>
+			<div class="ch-tick ch-l" style="background-color: @crossColor; margin-right: @(localSpreadPx)px;"></div>
+			<div class="ch-tick ch-r" style="background-color: @crossColor; margin-left: @(localSpreadPx)px;"></div>
+		</div>
+	}
+
+	@if ( showHitmarker && !showWardrobe && !showScoreboard )
+	{
+		var hmCls = hitType switch { 1 => "hm-kill", 2 => "hm-shield", 3 => "hm-target", _ => "hm-hit" };
+		<div class="hitmarker-wrap @hmCls">
+			<div class="hm-line hm-tl"></div>
+			<div class="hm-line hm-tr"></div>
+			<div class="hm-line hm-bl"></div>
+			<div class="hm-line hm-br"></div>
+			@if ( hitDmg > 0 )
+			{
+				<label class="hm-dmg">-@hitDmg</label>
+			}
+			else if ( !string.IsNullOrEmpty( hitLabel ) )
+			{
+				<label class="hm-dmg">@hitLabel</label>
+			}
+		</div>
+	}
+
+	@if ( showKillToast && !showWardrobe && !showScoreboard )
+	{
+		<div class="kill-confirm-toast">
+			<label class="kct-text">@local.LastKillFeedText</label>
+		</div>
 	}
 
 	@* Top Match & Championship Bar *@
@@ -287,15 +350,19 @@
 		}
 		else if ( local.IsValid() && phase == HubPhase.Playing )
 		{
+			var localHp = local.Health.Clamp( 0, 100 );
+			var showOwnHp = equippedWep != WeaponId.None || localHp < 100 || gm.ActiveArenaGame == MinigameId.ChaosEvent;
+			var ownHpCol = localHp > 60 ? "#22c55e" : (localHp > 30 ? "#f59e0b" : "#ef4444");
+
 			<div class="abilities-row">
-				@if ( equippedWep == WeaponId.LaserRifle || gm.ActiveArenaGame == MinigameId.GunGameSprint || gm.ActiveArenaGame == MinigameId.ChaosEvent )
+				@if ( showOwnHp )
 				{
-					<div class="ability-card hp-card">
+					<div class="ability-card hp-card @(localHp <= 35 || localDamaged ? "hp-low" : "")" style="border-color: @ownHpCol;">
 						<div class="ab-head">
 							<label class="ab-label">LEBEN</label>
-							<label class="ab-val">@local.Health HP</label>
+							<label class="ab-val" style="color: @ownHpCol;">@localHp / 100 HP</label>
 						</div>
-						<div class="ab-track"><div class="ab-fill hp" style="width: @($"{local.Health.Clamp( 0, 100 )}%");"></div></div>
+						<div class="ab-track"><div class="ab-fill" style="width: @($"{localHp}%"); background-color: @ownHpCol;"></div></div>
 					</div>
 				}
 
@@ -331,8 +398,9 @@
 			<div class="ctrl"><label class="k">SPACE</label><label>Springen</label></div>
 			<div class="ctrl"><label class="k">SHIFT</label><label>Dash</label></div>
 			<div class="ctrl"><label class="k">LMB</label><label>@(equippedWep != WeaponId.None ? wepSpec.Name : "Aktion")</label></div>
+			<div class="ctrl"><label class="k">RMB</label><label>@(equippedWep == WeaponId.SniperRifle ? "Scope" : "Zoom")</label></div>
 			<div class="ctrl"><label class="k">C</label><label>Kamera (@(local.IsValid() && local.IsFirstPerson ? "1P" : "3P"))</label></div>
-			<div class="ctrl"><label class="k">B</label><label>Avatar-Shop</label></div>
+			<div class="ctrl"><label class="k">B</label><label>Shop</label></div>
 			<div class="ctrl"><label class="k">F</label><label>@(localWantsPlay ? "Zuschauen" : "Beitreten")</label></div>
 			<div class="ctrl"><label class="k">M</label><label>@(musicMuted ? "Musik: AUS" : "Musik: AN")</label></div>
 			<div class="ctrl"><label class="k">TAB</label><label>Scoreboard &amp; Vote</label></div>
@@ -606,6 +674,17 @@
 			hash.Add( local.HasCrown );
 			hash.Add( local.IsSpawnProtected );
 			hash.Add( local.IsFirstPerson );
+			hash.Add( local.IsAiming );
+			hash.Add( local.IsSniperScoped );
+			hash.Add( local.IsCrosshairOnEnemy );
+			hash.Add( (int)(local.CrosshairSpread * 16f) );
+			hash.Add( local.HitmarkerUntil > 0f );
+			hash.Add( local.LastHitmarkerType );
+			hash.Add( local.LastHitDamage );
+			hash.Add( local.LastHitLabel );
+			hash.Add( local.KillBannerUntil > 0f );
+			hash.Add( local.LastKillFeedText );
+			hash.Add( local.DamageFlashUntil > 0f );
 			hash.Add( (int)(MathF.Max( 0f, local.SpawnProtectionUntil.Relative ) * 10f) );
 			hash.Add( (int)(MathF.Max( 0f, local.DashCooldownRemaining.Relative ) * 10f) );
 			hash.Add( (int)(MathF.Max( 0f, local.ActionCooldownRemaining.Relative ) * 10f) );

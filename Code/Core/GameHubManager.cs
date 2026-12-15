@@ -1079,6 +1079,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 			BroadcastTargetPlate( hit.HitTarget.Index, false );
 			BroadcastWorldSfx( HubAudioManager.SfxCoin, hit.EndPos, 1.2f );
 			BroadcastPickupSparkle( hit.EndPos, Color.Yellow, 10 );
+			player.NotifyHitFeedback( 3, 0, "ZIELSCHEIBE!" );
 		}
 	}
 

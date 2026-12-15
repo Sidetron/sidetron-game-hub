@@ -36,6 +36,9 @@ public sealed class HubAudioManager : Component
 	public const string SfxPaintSplat = "sounds/sfx/paint_splat.sound";
 	public const string SfxHammerBonk = "sounds/sfx/hammer_bonk.sound";
 	public const string SfxUnlockItem = "sounds/sfx/unlock_item.sound";
+	public const string SfxHitmarker = "sounds/sfx/hitmarker.sound";
+	public const string SfxKillConfirm = "sounds/sfx/kill_confirm.sound";
+	public const string SfxDamageHit = "sounds/sfx/damage_hit.sound";
 
 	[Property, Range( 0f, 1f )] public float MusicVolume { get; set; } = 0.42f;
 	[Property, Range( 0f, 1f )] public float SfxVolume { get; set; } = 0.90f;

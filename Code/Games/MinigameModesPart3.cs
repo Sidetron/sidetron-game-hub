@@ -86,7 +86,7 @@ public static class PvpCombatHelper
 		gm.BroadcastWeaponBeam( muzzle, endPos, beamCol, spec.Id == WeaponId.SniperRifle ? 0.16f : 0.11f );
 
 		// Spawn Protection: deflect shot with cyan shield flash & sound, dealing zero damage/knockback!
-		if ( hitPlayer.IsValid() && IsProtectedFromAttack( gm, hitPlayer, endPos ) )
+		if ( hitPlayer.IsValid() && IsProtectedFromAttack( gm, hitPlayer, endPos, shooter ) )
 		{
 			hitPlayer = null;
 		}
@@ -94,7 +94,7 @@ public static class PvpCombatHelper
 		return new ShotHitResult( muzzle, endPos, hitPlayer, hitTarget );
 	}
 
-	public static bool IsProtectedFromAttack( GameHubManager gm, HubPlayer target, Vector3? impactPos = null )
+	public static bool IsProtectedFromAttack( GameHubManager gm, HubPlayer target, Vector3? impactPos = null, HubPlayer attacker = null )
 	{
 		if ( !target.IsValid() || !target.IsSpawnProtected )
 			return false;
@@ -103,6 +103,8 @@ public static class PvpCombatHelper
 		gm.BroadcastWorldSfx( HubAudioManager.SfxVoteClick, fxPos, 1.55f );
 		gm.BroadcastEnergyRing( fxPos, new Color( 0.18f, 0.92f, 1f, 0.95f ), 2.6f );
 		gm.BroadcastPickupSparkle( fxPos, new Color( 0.25f, 0.96f, 1f, 1f ), 5 );
+		if ( attacker.IsValid() )
+			attacker.NotifyHitFeedback( 2, 0, "SCHILD!" );
 		return true;
 	}
 }
@@ -161,7 +163,7 @@ public sealed class SniperDuelMode : IMinigameMode
 
 		var alive = activePlayers.Where( p => p.IsInRound ).ToList();
 		gm.LiveObjectiveText = $"SNIPER-DUELL · LEBEND: {alive.Count} · {MathF.Max( 0f, gm.RoundTimer.Relative ):0.0}s";
-		gm.LiveSubText = "LMB = Railgun-Schuss · Geh hinter Deckungen in Schutz!";
+		gm.LiveSubText = "LMB = Schuss · RMB = Zielfernrohr-Zoom · Geh in Deckung!";
 
 		if ( alive.Count <= 1 || gm.RoundTimer <= 0f )
 		{
@@ -179,6 +181,8 @@ public sealed class SniperDuelMode : IMinigameMode
 		{
 			actor.Eliminations++;
 			gm.AwardPoints( actor, 120 );
+			actor.NotifyHitFeedback( 1, 100, $"SNIPED {hit.HitPlayer.PlayerName} (+120)" );
+			hit.HitPlayer.NotifyDamageTaken( 100 );
 			gm.BroadcastBurstFx( hit.EndPos, new Color( 0.16f, 0.88f, 1f, 1f ), Color.White.WithAlpha( 0.6f ), 3.4f );
 			gm.EliminatePlayer( hit.HitPlayer, $"{actor.PlayerName} sniped {hit.HitPlayer.PlayerName}! (+120)" );
 		}
@@ -188,6 +192,7 @@ public sealed class SniperDuelMode : IMinigameMode
 			hit.HitTarget.RespawnTimer = 4.5f;
 			gm.BroadcastTargetPlate( hit.HitTarget.Index, false );
 			gm.AwardPoints( actor, 60 );
+			actor.NotifyHitFeedback( 3, 60, "ZIELSCHEIBE +60" );
 			gm.BroadcastUiSfx( HubAudioManager.SfxDiamond, 1.1f );
 			gm.BroadcastPickupSparkle( hit.EndPos, new Color( 1f, 0.86f, 0.14f, 1f ), 12 );
 			gm.SetBanner( $"{actor.PlayerName} trifft Bonus-Zielscheibe! (+60)", 1.5f );
@@ -294,6 +299,8 @@ public sealed class SplatPaintMode : IMinigameMode
 			var push = aimDir.WithZ( 0f ).Normal;
 			hit.HitPlayer.ApplyKnockback( push * 320f + Vector3.Up * 120f );
 			gm.AwardPoints( actor, 15 );
+			actor.NotifyHitFeedback( 0, 15, "+15 FARBTREFFER" );
+			hit.HitPlayer.NotifyDamageTaken( 15 );
 		}
 
 		// Splash paint onto all tiles within splash radius of impact point!
@@ -511,7 +518,7 @@ public sealed class ChaosEventMode : IMinigameMode
 			gm.BroadcastEnergyRing( actor.WorldPosition + aimDir * 55f + Vector3.Up * 40f, spec.BeamColor, 3.8f );
 			foreach ( var t in activePlayers.Where( p => p != actor && p.WorldPosition.Distance( actor.WorldPosition ) <= spec.Range ) )
 			{
-				if ( PvpCombatHelper.IsProtectedFromAttack( gm, t ) )
+				if ( PvpCombatHelper.IsProtectedFromAttack( gm, t, attacker: actor ) )
 					continue;
 				var push = (t.WorldPosition - actor.WorldPosition).WithZ( 0f ).Normal;
 				t.ApplyKnockback( push * spec.Knockback + Vector3.Up * 240f );
@@ -530,16 +537,23 @@ public sealed class ChaosEventMode : IMinigameMode
 
 	private void ApplyChaosDamage( GameHubManager gm, HubPlayer attacker, HubPlayer victim, int dmg )
 	{
-		victim.Health -= dmg;
+		victim.Health = Math.Max( 0, victim.Health - dmg );
+		victim.NotifyDamageTaken( dmg );
+
 		if ( victim.Health <= 0 )
 		{
 			attacker.Eliminations++;
 			gm.AwardPoints( attacker, 90 );
+			attacker.NotifyHitFeedback( 1, dmg, $"ELIMINIERT: {victim.PlayerName} (+90)" );
 			gm.BroadcastBurstFx( victim.WorldPosition + Vector3.Up * 44f, Color.Orange, Color.Red.WithAlpha( 0.5f ), 3.0f, shake: false );
 			victim.IsSpectating = true;
 			victim.IsInRound = false;
 			_respawnTimers[victim.GameObject.Id] = 2.0f;
 			gm.SetBanner( $"{attacker.PlayerName} eliminiert {victim.PlayerName}! (+90)", 1.3f );
+		}
+		else
+		{
+			attacker.NotifyHitFeedback( 0, dmg, string.Empty );
 		}
 	}
 
@@ -685,12 +699,14 @@ public sealed class ShrinkingLMSMode : IMinigameMode
 			if ( target == actor ) continue;
 			if ( target.WorldPosition.Distance( actor.WorldPosition ) <= spec.Range )
 			{
-				if ( PvpCombatHelper.IsProtectedFromAttack( gm, target ) )
+				if ( PvpCombatHelper.IsProtectedFromAttack( gm, target, attacker: actor ) )
 					continue;
 				var push = (target.WorldPosition - actor.WorldPosition).WithZ( 0f );
 				push = push.LengthSquared > 0.01f ? push.Normal : aimDir;
 				target.ApplyKnockback( push * spec.Knockback + Vector3.Up * 250f );
 				_lastAttacker[target.GameObject.Id] = actor.GameObject.Id;
+				actor.NotifyHitFeedback( 0, 0, "BONK!" );
+				target.NotifyDamageTaken( 15 );
 			}
 		}
 	}
@@ -750,6 +766,8 @@ public sealed class OneInTheChamberMode : IMinigameMode
 				actor.Ammo = 1; // Instant bullet refill on kill!
 				actor.Eliminations++;
 				gm.AwardPoints( actor, 130 );
+				actor.NotifyHitFeedback( 1, 100, $"ONE-SHOT: {hit.HitPlayer.PlayerName} (+1 KUGEL)" );
+				hit.HitPlayer.NotifyDamageTaken( 100 );
 				gm.BroadcastUiSfx( HubAudioManager.SfxCoin, 1.25f );
 				gm.BroadcastBurstFx( hit.EndPos, new Color( 1f, 0.86f, 0.14f, 1f ), Color.White.WithAlpha( 0.6f ), 3.4f );
 				gm.EliminatePlayer( hit.HitPlayer, $"{actor.PlayerName} eliminiert {hit.HitPlayer.PlayerName}! (+1 Kugel)" );
@@ -766,11 +784,13 @@ public sealed class OneInTheChamberMode : IMinigameMode
 				.OrderBy( p => p.WorldPosition.Distance( actor.WorldPosition ) )
 				.FirstOrDefault();
 
-			if ( victim.IsValid() && !PvpCombatHelper.IsProtectedFromAttack( gm, victim ) )
+			if ( victim.IsValid() && !PvpCombatHelper.IsProtectedFromAttack( gm, victim, attacker: actor ) )
 			{
 				actor.Ammo = 1;
 				actor.Eliminations++;
 				gm.AwardPoints( actor, 150 );
+				actor.NotifyHitFeedback( 1, 100, $"NAHKAMPF-KO: {victim.PlayerName} (+1 KUGEL)" );
+				victim.NotifyDamageTaken( 100 );
 				gm.BroadcastBurstFx( victim.WorldPosition + Vector3.Up * 44f, Color.Yellow, Color.Orange.WithAlpha( 0.5f ), 3.0f );
 				gm.EliminatePlayer( victim, $"{actor.PlayerName} schaltet {victim.PlayerName} im Nahkampf aus! (+1 Kugel)" );
 			}
@@ -846,7 +866,7 @@ public sealed class GunGameSprintMode : IMinigameMode
 				.OrderBy( p => p.WorldPosition.Distance( actor.WorldPosition ) )
 				.FirstOrDefault();
 
-			if ( victim.IsValid() && !PvpCombatHelper.IsProtectedFromAttack( gm, victim ) )
+			if ( victim.IsValid() && !PvpCombatHelper.IsProtectedFromAttack( gm, victim, attacker: actor ) )
 			{
 				victim.ApplyKnockback( aimDir.WithZ( 0f ).Normal * 420f + Vector3.Up * 180f );
 				ApplyGunGameDamage( gm, actor, victim, 55 );
@@ -864,12 +884,19 @@ public sealed class GunGameSprintMode : IMinigameMode
 
 	private void ApplyGunGameDamage( GameHubManager gm, HubPlayer attacker, HubPlayer victim, int dmg )
 	{
-		victim.Health -= dmg;
-		if ( victim.Health > 0 ) return;
+		victim.Health = Math.Max( 0, victim.Health - dmg );
+		victim.NotifyDamageTaken( dmg );
+
+		if ( victim.Health > 0 )
+		{
+			attacker.NotifyHitFeedback( 0, dmg, string.Empty );
+			return;
+		}
 
 		attacker.Eliminations++;
 		attacker.GunGameTier++;
 		gm.AwardPoints( attacker, 100 );
+		attacker.NotifyHitFeedback( 1, dmg, $"WAFFEN-UPGRADE! ({victim.PlayerName})" );
 		gm.BroadcastBurstFx( victim.WorldPosition + Vector3.Up * 44f, Color.Cyan, Color.White.WithAlpha( 0.5f ), 3.0f, shake: false );
 
 		victim.IsInRound = false;
@@ -912,7 +939,7 @@ public sealed class LaserTagMode : IMinigameMode
 			p.Eliminations = 0;
 		}
 		gm.LiveObjectiveText = "LASER-TAG ARENA · MEISTE ELIMINIERUNGEN GEWINNEN!";
-		gm.LiveSubText = "LMB = Neon-Laser (35 Schaden) · 2s Respawn!";
+		gm.LiveSubText = "LMB = Neon-Laser (35 Schaden) · RMB = Zoom · 2s Respawn!";
 	}
 
 	public void OnRoundTick( GameHubManager gm, List<HubPlayer> activePlayers, float dt )
@@ -936,7 +963,7 @@ public sealed class LaserTagMode : IMinigameMode
 		var leader = gm.GetAllPlayers().Where( p => p.WantsToPlay ).OrderByDescending( p => p.Eliminations ).ThenByDescending( p => p.RoundPoints ).FirstOrDefault();
 		gm.LiveObjectiveText = $"LASER-TAG · {MathF.Max( 0f, gm.RoundTimer.Relative ):0.0}s";
 		gm.LiveSubText = leader.IsValid()
-			? $"Führung: {leader.PlayerName} ({leader.Eliminations} Kills) · LMB = Laser!"
+			? $"Führung: {leader.PlayerName} ({leader.Eliminations} Kills) · LMB = Laser · RMB = Zoom!"
 			: "Tagge so viele Gegner wie möglich!";
 
 		if ( gm.RoundTimer <= 0f )
@@ -951,19 +978,25 @@ public sealed class LaserTagMode : IMinigameMode
 
 		if ( hit.HitPlayer.IsValid() )
 		{
-			hit.HitPlayer.Health -= spec.Damage;
+			hit.HitPlayer.Health = Math.Max( 0, hit.HitPlayer.Health - spec.Damage );
+			hit.HitPlayer.NotifyDamageTaken( spec.Damage );
 			gm.BroadcastPickupSparkle( hit.EndPos, skinCol, 6 );
 
 			if ( hit.HitPlayer.Health <= 0 )
 			{
 				actor.Eliminations++;
 				gm.AwardPoints( actor, 100 );
+				actor.NotifyHitFeedback( 1, spec.Damage, $"GETAGGT: {hit.HitPlayer.PlayerName} (+100)" );
 				gm.BroadcastUiSfx( HubAudioManager.SfxCoin, 1.15f );
 				gm.BroadcastBurstFx( hit.EndPos, skinCol, Color.White.WithAlpha( 0.5f ), 3.0f, shake: false );
 				hit.HitPlayer.IsInRound = false;
 				hit.HitPlayer.IsSpectating = true;
 				_respawns[hit.HitPlayer.GameObject.Id] = 2.0f;
 				gm.SetBanner( $"{actor.PlayerName} taggt {hit.HitPlayer.PlayerName}! ({actor.Eliminations} Kills)", 1.3f );
+			}
+			else
+			{
+				actor.NotifyHitFeedback( 0, spec.Damage, string.Empty );
 			}
 		}
 	}
@@ -1005,6 +1038,7 @@ public sealed class BumperArenaMode : IMinigameMode
 					if ( att.IsValid() )
 					{
 						gm.AwardPoints( att, 100 );
+						att.NotifyHitFeedback( 1, 100, $"BONK-KO: {p.PlayerName} (+100)" );
 						gm.BroadcastUiSfx( HubAudioManager.SfxCoin, 1.2f );
 						gm.EliminatePlayer( p, $"BONK! {att.PlayerName} haut {p.PlayerName} raus! (+100)" );
 						continue;
@@ -1037,12 +1071,14 @@ public sealed class BumperArenaMode : IMinigameMode
 			if ( target == actor ) continue;
 			if ( target.WorldPosition.Distance( actor.WorldPosition ) <= 190f )
 			{
-				if ( PvpCombatHelper.IsProtectedFromAttack( gm, target ) )
+				if ( PvpCombatHelper.IsProtectedFromAttack( gm, target, attacker: actor ) )
 					continue;
 				var push = (target.WorldPosition - actor.WorldPosition).WithZ( 0f );
 				push = push.LengthSquared > 0.01f ? push.Normal : aimDir;
 				target.ApplyKnockback( push * 920f + Vector3.Up * 300f );
 				_lastAttacker[target.GameObject.Id] = actor.GameObject.Id;
+				actor.NotifyHitFeedback( 0, 0, "BONK!" );
+				target.NotifyDamageTaken( 20 );
 				gm.BroadcastBurstFx( target.WorldPosition + Vector3.Up * 42f, new Color( 1f, 0.36f, 0.72f, 1f ), Color.White.WithAlpha( 0.5f ), 2.6f, shake: false );
 			}
 		}

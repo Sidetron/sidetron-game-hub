@@ -68,13 +68,27 @@ public sealed class HubPlayer : Component
 	[Sync] public Vector3 SyncVelocity { get; set; }
 	[Sync] public bool SyncIsGrounded { get; set; } = true;
 
-	// Local-only UI, cooldown & camera state
+	// Local-only UI, cooldown, aiming & hit-feedback state
 	public TimeUntil DashCooldownRemaining { get; private set; }
 	public TimeUntil ActionCooldownRemaining { get; private set; }
 	public float CurrentActionMaxCooldown => WeaponCatalog.Get( EquippedWeapon ).Cooldown;
 	public bool IsDashing => _dashTimeRemaining > 0f;
 	public bool IsFirstPerson { get; private set; }
 	public bool IsWardrobeOpen { get; private set; }
+
+	public bool IsAiming { get; private set; }
+	public bool IsSniperScoped => IsAiming && !IsSpectating && EquippedWeapon == WeaponId.SniperRifle;
+	public bool IsCrosshairOnEnemy { get; private set; }
+	public float CrosshairSpread { get; private set; }
+
+	public TimeUntil HitmarkerUntil { get; private set; }
+	public int LastHitmarkerType { get; private set; } // 0=Hit, 1=Kill, 2=Shield, 3=Target
+	public int LastHitDamage { get; private set; }
+	public string LastHitLabel { get; private set; } = string.Empty;
+	public TimeUntil KillBannerUntil { get; private set; }
+	public string LastKillFeedText { get; private set; } = string.Empty;
+	public TimeUntil DamageFlashUntil { get; private set; }
+	public int LastDamageTaken { get; private set; }
 
 	// Bot steering inputs (host only)
 	internal Vector3 BotWishDirection { get; set; }
@@ -231,6 +245,14 @@ public sealed class HubPlayer : Component
 			if ( IsWardrobeOpen && gm.IsValid() && gm.Phase == HubPhase.Playing )
 				IsWardrobeOpen = false;
 
+			var canAim = !IsSpectating && !IsWardrobeOpen && !Input.Down( "Score" )
+				&& ((EquippedWeapon != WeaponId.None && !WeaponCatalog.Get( EquippedWeapon ).IsMelee)
+					|| (gm.IsValid() && gm.ActiveMap == MapId.HubPlaza && (gm.Phase == HubPhase.Waiting || gm.Phase == HubPhase.Voting)));
+			IsAiming = canAim && Input.Down( "Aim" );
+
+			if ( CrosshairSpread > 0f )
+				CrosshairSpread = MathF.Max( 0f, CrosshairSpread - Time.Delta * 4.5f );
+
 			if ( !IsWardrobeOpen )
 			{
 				HandleLookInput();
@@ -246,6 +268,7 @@ public sealed class HubPlayer : Component
 			}
 
 			UpdateCamera();
+			UpdateCrosshairTargetCheck();
 		}
 
 		UpdateCitizenAnimation();
@@ -280,9 +303,10 @@ public sealed class HubPlayer : Component
 	private void HandleLookInput()
 	{
 		var look = Input.AnalogLook;
+		var sens = IsSniperScoped ? 0.36f : (IsAiming ? 0.58f : 1.0f);
 		var e = EyeAngles;
-		e.pitch = (e.pitch + look.pitch).Clamp( -68f, 76f );
-		e.yaw += look.yaw;
+		e.pitch = (e.pitch + look.pitch * sens).Clamp( -68f, 76f );
+		e.yaw += look.yaw * sens;
 		e.roll = 0f;
 		EyeAngles = e;
 	}
@@ -406,27 +430,132 @@ public sealed class HubPlayer : Component
 
 		var aimDir = IsBot && BotAimDirection.LengthSquared > 0.01f
 			? BotAimDirection.Normal
-			: EyeAngles.Forward;
+			: ComputeCrosshairAimDir( spec.Range > 250f ? spec.Range : 2800f );
 
 		// Allow shooting practice targets while waiting in Hub Plaza!
 		if ( gm.Phase == HubPhase.Waiting || gm.Phase == HubPhase.Voting )
 		{
 			if ( gm.ActiveMap == MapId.HubPlaza )
+			{
+				CrosshairSpread = 0.85f;
 				gm.RequestLobbyPracticeShot( GameObject.Id, aimDir );
+			}
 			return;
 		}
 
 		if ( gm.Phase != HubPhase.Playing )
 			return;
 
+		CrosshairSpread = 1.0f;
 		gm.RequestPlayerAction( GameObject.Id, aimDir );
 		if ( EquippedWeapon != WeaponId.None )
 			BroadcastWeaponFireVisual();
 
 		if ( !IsBot && Scene.Camera.IsValid() )
 		{
-			var punch = EquippedWeapon == WeaponId.SniperRifle ? 5.2f : (EquippedWeapon == WeaponId.BumperHammer ? 4.0f : 2.2f);
+			var punch = EquippedWeapon == WeaponId.SniperRifle ? 4.8f : (EquippedWeapon == WeaponId.BumperHammer ? 4.0f : 2.0f);
 			Scene.Camera.AddPunch( -aimDir, punch, 15f, 0.16f, 2.5f );
+		}
+	}
+
+	/// <summary>
+	/// Traces straight from the center of the active camera so Third-Person shots converge
+	/// onto the exact 3D point under the player's crosshair with zero parallax offset.
+	/// </summary>
+	private Vector3 ComputeCrosshairAimDir( float maxRange )
+	{
+		var cam = Scene.Camera;
+		if ( IsBot || !cam.IsValid() )
+			return EyeAngles.Forward;
+
+		var camPos = cam.WorldPosition;
+		var camFwd = cam.WorldRotation.Forward;
+		var maxEnd = camPos + camFwd * maxRange;
+
+		var worldTrace = Scene.Trace.Ray( camPos, maxEnd )
+			.IgnoreGameObjectHierarchy( GameObject )
+			.WithoutTags( "player", "spectator", "trigger" )
+			.Run();
+
+		var bestDist = worldTrace.Hit ? worldTrace.Distance : maxRange;
+		var aimPoint = worldTrace.Hit ? worldTrace.EndPosition : maxEnd;
+
+		// Also check players along the camera center ray so shots snap cleanly onto enemies!
+		var gm = GameHubManager.Instance;
+		if ( gm.IsValid() )
+		{
+			foreach ( var cand in gm.GetAliveRoundPlayers() )
+			{
+				if ( cand == this || cand.IsSpectating ) continue;
+				var center = cand.WorldPosition + Vector3.Up * 40f;
+				var toC = center - camPos;
+				var proj = Vector3.Dot( toC, camFwd );
+				if ( proj < 16f || proj > bestDist ) continue;
+				var closest = camPos + camFwd * proj;
+				if ( center.Distance( closest ) <= 36f )
+				{
+					bestDist = proj;
+					aimPoint = closest;
+				}
+			}
+		}
+
+		var muzzle = WorldPosition + Vector3.Up * 56f;
+		var dir = aimPoint - muzzle;
+		return dir.LengthSquared > 1f ? dir.Normal : camFwd;
+	}
+
+	private void UpdateCrosshairTargetCheck()
+	{
+		IsCrosshairOnEnemy = false;
+		var cam = Scene.Camera;
+		var gm = GameHubManager.Instance;
+		if ( IsSpectating || !cam.IsValid() || !gm.IsValid() )
+			return;
+
+		var range = EquippedWeapon != WeaponId.None ? WeaponCatalog.Get( EquippedWeapon ).Range : 2800f;
+		if ( range < 250f )
+			return;
+
+		var camPos = cam.WorldPosition;
+		var camFwd = cam.WorldRotation.Forward;
+		var worldTrace = Scene.Trace.Ray( camPos, camPos + camFwd * range )
+			.IgnoreGameObjectHierarchy( GameObject )
+			.WithoutTags( "player", "spectator", "trigger" )
+			.Run();
+		var maxDist = worldTrace.Hit ? worldTrace.Distance : range;
+
+		if ( gm.Phase == HubPhase.Playing )
+		{
+			foreach ( var cand in gm.GetAliveRoundPlayers() )
+			{
+				if ( cand == this || cand.IsSpectating ) continue;
+				var center = cand.WorldPosition + Vector3.Up * 40f;
+				var proj = Vector3.Dot( center - camPos, camFwd );
+				if ( proj < 16f || proj > maxDist ) continue;
+				if ( center.Distance( camPos + camFwd * proj ) <= 36f )
+				{
+					IsCrosshairOnEnemy = true;
+					return;
+				}
+			}
+		}
+
+		var arena = ArenaBuilder.Instance;
+		if ( arena.IsValid() )
+		{
+			foreach ( var tp in arena.TargetPlates )
+			{
+				if ( !tp.IsActive || !tp.Object.IsValid() ) continue;
+				var center = tp.Object.WorldPosition;
+				var proj = Vector3.Dot( center - camPos, camFwd );
+				if ( proj < 16f || proj > maxDist ) continue;
+				if ( center.Distance( camPos + camFwd * proj ) <= 52f )
+				{
+					IsCrosshairOnEnemy = true;
+					return;
+				}
+			}
 		}
 	}
 
@@ -440,6 +569,7 @@ public sealed class HubPlayer : Component
 
 		if ( IsSpectating )
 		{
+			cam.FieldOfView = MathX.Lerp( cam.FieldOfView, 75f, Time.Delta * 10f );
 			_spectatorYaw += Time.Delta * 14f;
 			var focus = new Vector3( 0f, 0f, 90f );
 			var orbitDist = 680f;
@@ -470,17 +600,25 @@ public sealed class HubPlayer : Component
 			return;
 		}
 
+		// Smooth ADS / Sniper Scope FOV zoom
+		var targetFov = IsSniperScoped ? 26f : (IsAiming ? 50f : 75f);
+		cam.FieldOfView = MathX.Lerp( cam.FieldOfView, targetFov, Time.Delta * 14f );
+
 		var eyePos = WorldPosition + Vector3.Up * CameraHeight;
 		var lookRot = EyeAngles.ToRotation();
 
-		if ( IsFirstPerson )
+		if ( IsFirstPerson || IsSniperScoped )
 		{
 			cam.WorldPosition = eyePos;
 			cam.WorldRotation = lookRot;
 		}
 		else
 		{
-			var desiredPos = eyePos + lookRot.Backward * CameraDistance + lookRot.Right * 26f + Vector3.Up * 20f;
+			var dist = IsAiming ? CameraDistance * 0.56f : CameraDistance;
+			var rightOff = IsAiming ? 34f : 26f;
+			var upOff = IsAiming ? 12f : 20f;
+
+			var desiredPos = eyePos + lookRot.Backward * dist + lookRot.Right * rightOff + Vector3.Up * upOff;
 			var trace = Scene.Trace.Ray( eyePos, desiredPos )
 				.IgnoreGameObjectHierarchy( GameObject )
 				.WithoutTags( "player", "spectator", "trigger" )
@@ -497,7 +635,7 @@ public sealed class HubPlayer : Component
 		if ( !_bodyRenderer.IsValid() )
 			return;
 
-		var hideBody = IsSpectating || (!IsProxy && !IsBot && IsFirstPerson);
+		var hideBody = IsSpectating || (!IsProxy && !IsBot && (IsFirstPerson || IsSniperScoped));
 		_bodyRenderer.RenderType = hideBody
 			? ModelRenderer.ShadowRenderType.ShadowsOnly
 			: ModelRenderer.ShadowRenderType.On;
@@ -540,7 +678,7 @@ public sealed class HubPlayer : Component
 
 	private void UpdateStatusVisuals()
 	{
-		var isLocalFirstPerson = !IsProxy && !IsBot && IsFirstPerson;
+		var isLocalFirstPerson = !IsProxy && !IsBot && (IsFirstPerson || IsSniperScoped);
 
 		if ( _shieldRoot.IsValid() )
 		{
@@ -573,12 +711,12 @@ public sealed class HubPlayer : Component
 
 		if ( _weaponRig?.MuzzleLight is { } flashLight && flashLight.IsValid() )
 		{
-			flashLight.GameObject.Enabled = !IsSpectating && _muzzleFlashUntil > 0f;
+			flashLight.GameObject.Enabled = !IsSpectating && !IsSniperScoped && _muzzleFlashUntil > 0f;
 		}
 
 		if ( _weaponRoot.IsValid() )
 		{
-			var showWep = !IsSpectating && EquippedWeapon != WeaponId.None;
+			var showWep = !IsSpectating && EquippedWeapon != WeaponId.None && !(!IsProxy && !IsBot && IsSniperScoped);
 			_weaponRoot.Enabled = showWep;
 			if ( showWep )
 			{
@@ -588,16 +726,17 @@ public sealed class HubPlayer : Component
 					: -_weaponKick * 12f;
 				var kickBack = isHammer ? _weaponKick * 8f : -_weaponKick * 6.5f;
 
-				if ( isLocalFirstPerson && Scene.Camera.IsValid() )
+				if ( !IsProxy && !IsBot && IsFirstPerson && Scene.Camera.IsValid() )
 				{
-					// Crisp First-Person Viewmodel anchored to camera with subtle walk bob & recoil!
+					// Crisp First-Person Viewmodel anchored to camera with subtle walk bob, ADS centering & recoil!
 					var cam = Scene.Camera;
 					var moveRatio = (SyncVelocity.WithZ( 0f ).Length / 320f).Clamp( 0f, 1f );
-					var bobX = MathF.Sin( Time.Now * 9f ) * 0.9f * moveRatio;
-					var bobZ = MathF.Abs( MathF.Cos( Time.Now * 9f ) ) * 0.8f * moveRatio;
-					var fpForward = (isHammer ? 18f : 15f) + kickBack;
-					var fpRight = isHammer ? 14f : 12.5f;
-					var fpDown = isHammer ? 15f : 11.5f;
+					var bobScale = IsAiming ? 0.25f : 1.0f;
+					var bobX = MathF.Sin( Time.Now * 9f ) * 0.9f * moveRatio * bobScale;
+					var bobZ = MathF.Abs( MathF.Cos( Time.Now * 9f ) ) * 0.8f * moveRatio * bobScale;
+					var fpForward = (isHammer ? 18f : (IsAiming ? 12f : 15f)) + kickBack;
+					var fpRight = isHammer ? 14f : (IsAiming ? 5.5f : 12.5f);
+					var fpDown = isHammer ? 15f : (IsAiming ? 8.5f : 11.5f);
 
 					var camRot = cam.WorldRotation;
 					_weaponRoot.WorldPosition = cam.WorldPosition
@@ -855,6 +994,50 @@ public sealed class HubPlayer : Component
 	{
 		HubAudioManager.PlayWorld( HubAudioManager.SfxDash, WorldPosition );
 		HubVfx.SpawnEnergyRing( Scene, WorldPosition + Vector3.Up * 32f, new Color( 0.22f, 0.88f, 1f, 0.85f ), 2.6f, 0.28f );
+	}
+
+	[Rpc.Owner]
+	public void NotifyHitFeedback( int hitType, int damage, string label )
+	{
+		if ( IsBot )
+			return;
+
+		LastHitmarkerType = hitType;
+		LastHitDamage = damage;
+		LastHitLabel = label ?? string.Empty;
+		HitmarkerUntil = hitType == 1 ? 0.36f : 0.24f;
+
+		switch ( hitType )
+		{
+			case 1: // Kill / Elimination!
+				LastKillFeedText = string.IsNullOrEmpty( label ) ? "ELIMINIERT!" : label;
+				KillBannerUntil = 1.65f;
+				HubAudioManager.PlayUi( HubAudioManager.SfxKillConfirm, 1.0f );
+				break;
+			case 2: // Blocked by Spawn Protection Shield
+				HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick, 1.55f );
+				break;
+			case 3: // Target Plate Hit
+				HubAudioManager.PlayUi( HubAudioManager.SfxHitmarker, 1.24f );
+				break;
+			default: // Normal Hit
+				HubAudioManager.PlayUi( HubAudioManager.SfxHitmarker, 1.0f );
+				break;
+		}
+	}
+
+	[Rpc.Owner]
+	public void NotifyDamageTaken( int damage )
+	{
+		if ( IsBot )
+			return;
+
+		LastDamageTaken = damage;
+		DamageFlashUntil = 0.32f;
+		HubAudioManager.PlayUi( HubAudioManager.SfxDamageHit, 1.0f );
+
+		if ( Scene.Camera.IsValid() )
+			Scene.Camera.AddShake( 4.8f, 22f, 0.18f );
 	}
 
 	[Rpc.Broadcast( NetFlags.Unreliable | NetFlags.OwnerOnly )]

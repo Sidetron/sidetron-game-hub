@@ -64,17 +64,178 @@ HubHud {
 		}
 	}
 
-	.crosshair {
+	.damage-vignette {
+		position: absolute;
+		top: 0; left: 0; right: 0; bottom: 0;
+		border: 14px solid rgba(239, 68, 68, 0.78);
+		box-shadow: inset 0 0 150px rgba(220, 38, 38, 0.55);
+	}
+
+	.sniper-scope {
+		position: absolute;
+		top: 0; left: 0; right: 0; bottom: 0;
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		background-color: rgba(2, 6, 18, 0.35);
+
+		.scope-ring {
+			width: 560px;
+			height: 560px;
+			border-radius: 999px;
+			border: 4px solid rgba(56, 189, 248, 0.75);
+			box-shadow: 0 0 0 900px rgba(2, 6, 16, 0.88), inset 0 0 60px rgba(56, 189, 248, 0.18);
+			position: relative;
+			display: flex;
+			justify-content: center;
+			align-items: center;
+		}
+
+		.scope-h {
+			position: absolute;
+			left: 0; right: 0;
+			height: 2px;
+			background-color: rgba(148, 226, 255, 0.55);
+		}
+
+		.scope-v {
+			position: absolute;
+			top: 0; bottom: 0;
+			width: 2px;
+			background-color: rgba(148, 226, 255, 0.55);
+		}
+
+		.scope-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			box-shadow: 0 0 10px #38bdf8;
+		}
+
+		.scope-tag {
+			position: absolute;
+			bottom: 42px;
+			font-size: 13px;
+			font-weight: 900;
+			letter-spacing: 2px;
+			color: #7dd3fc;
+			background-color: rgba(15, 23, 42, 0.72);
+			padding: 3px 10px;
+			border-radius: 8px;
+		}
+	}
+
+	.crosshair-wrap {
 		position: absolute;
 		top: 50%;
 		left: 50%;
-		width: 14px;
-		height: 14px;
-		margin-left: -7px;
-		margin-top: -7px;
+		width: 0;
+		height: 0;
+		display: flex;
+		justify-content: center;
+		align-items: center;
+
+		.ch-dot {
+			position: absolute;
+			width: 4px;
+			height: 4px;
+			border-radius: 999px;
+			box-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
+		}
+
+		.ch-tick {
+			position: absolute;
+			border-radius: 2px;
+			box-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
+		}
+
+		.ch-t { width: 2px; height: 9px; bottom: 0; }
+		.ch-b { width: 2px; height: 9px; top: 0; }
+		.ch-l { height: 2px; width: 9px; right: 0; }
+		.ch-r { height: 2px; width: 9px; left: 0; }
+
+		&.aiming {
+			.ch-t, .ch-b { height: 7px; }
+			.ch-l, .ch-r { width: 7px; }
+		}
+	}
+
+	.hitmarker-wrap {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 0;
+		height: 0;
+		display: flex;
+		justify-content: center;
+		align-items: center;
+
+		.hm-line {
+			position: absolute;
+			width: 12px;
+			height: 3px;
+			border-radius: 2px;
+			background-color: #ffffff;
+			box-shadow: 0 0 6px rgba(0, 0, 0, 0.85);
+		}
+
+		.hm-tl { transform: translate(-9px, -9px) rotate(45deg); }
+		.hm-tr { transform: translate(9px, -9px) rotate(-45deg); }
+		.hm-bl { transform: translate(-9px, 9px) rotate(-45deg); }
+		.hm-br { transform: translate(9px, 9px) rotate(45deg); }
+
+		.hm-dmg {
+			position: absolute;
+			left: 22px;
+			top: -26px;
+			font-size: 16px;
+			font-weight: 900;
+			color: #ffffff;
+			text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+			white-space: nowrap;
+		}
+
+		&.hm-kill {
+			.hm-line {
+				width: 15px;
+				height: 4px;
+				background-color: #ff2a4b;
+				box-shadow: 0 0 10px rgba(255, 42, 75, 0.85);
+			}
+			.hm-dmg {
+				color: #fde047;
+				font-size: 18px;
+			}
+		}
+
+		&.hm-shield {
+			.hm-line { background-color: #22d3ee; }
+			.hm-dmg { color: #67e8f9; }
+		}
+
+		&.hm-target {
+			.hm-line { background-color: #facc15; }
+			.hm-dmg { color: #fde047; }
+		}
+	}
+
+	.kill-confirm-toast {
+		position: absolute;
+		top: 58%;
+		left: 50%;
+		transform: translateX(-50%);
+		padding: 6px 18px;
 		border-radius: 999px;
-		border: 2px solid #38bdf8;
-		background-color: rgba(255, 255, 255, 0.45);
+		background-color: rgba(127, 29, 29, 0.90);
+		border: 2px solid #facc15;
+		box-shadow: 0 6px 22px rgba(239, 68, 68, 0.45);
+
+		.kct-text {
+			font-size: 14px;
+			font-weight: 900;
+			color: #fef08a;
+			letter-spacing: 0.8px;
+		}
 	}
 
 	.top-bar {
@@ -459,6 +620,10 @@ HubHud {
 
 		&.ready { border-color: rgba(56, 189, 248, 0.75); }
 		&.hp-card { border-color: rgba(34, 197, 94, 0.65); }
+		&.hp-low {
+			background-color: rgba(127, 29, 29, 0.88);
+			box-shadow: 0 0 20px rgba(239, 68, 68, 0.45);
+		}
 
 		.ab-head {
 			display: flex; flex-direction: row; justify-content: space-between; align-items: center;
