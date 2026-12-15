@@ -24,6 +24,15 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	[Property, Group( "Lobby" )] public int MinPlayersToStart { get; set; } = 2;
 	[Property, Group( "Championship" )] public int GamesPerCycle { get; set; } = 10;
 
+	[Property, Group( "Custom Maps" ), Title( "Eigene Lobby-Map (Optional)" )]
+	public PrefabFile CustomLobbyPrefab { get; set; }
+
+	[Property, Group( "Custom Maps" ), Title( "Eigene Arena-Maps (Prefabs)" )]
+	public List<PrefabFile> CustomMaps { get; set; } = new();
+
+	[Property, Group( "Custom Maps" ), Title( "Custom Maps automatisch aus Assets laden" )]
+	public bool AutoDiscoverCustomMaps { get; set; } = true;
+
 	[Property, Group( "Timing (Seconds)" )] public float VoteDuration { get; set; } = 18.0f;
 	[Property, Group( "Timing (Seconds)" )] public float GameBlockDuration { get; set; } = 300.0f; // 5 minutes per game
 	[Property, Group( "Timing (Seconds)" )] public float RoundCountdownDuration { get; set; } = 3.5f;
@@ -36,6 +45,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	[Sync( SyncFlags.FromHost )] public MinigameId ActiveArenaGame { get; set; } = MinigameId.None;
 	[Sync( SyncFlags.FromHost )] public MinigameId ActiveGame { get; set; } = MinigameId.None;
 	[Sync( SyncFlags.FromHost )] public MapId ActiveMap { get; set; } = MapId.HubPlaza;
+	[Sync( SyncFlags.FromHost )] public string ActiveCustomMapPath { get; set; } = string.Empty;
 	[Sync( SyncFlags.FromHost )] public int ArenaSeed { get; set; } = 1337;
 	[Sync( SyncFlags.FromHost )] public int ArenaRevision { get; set; }
 
@@ -48,7 +58,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	[Sync( SyncFlags.FromHost )] public int CurrentRoundNumber { get; set; }
 	[Sync( SyncFlags.FromHost )] public int PlayedGamesBitmask { get; set; }
 
-	// 4 Map+Game Voting Slots
+	// 4 Map+Game Voting Slots (supports both built-in MapId and Custom Map Prefabs)
 	[Sync( SyncFlags.FromHost )] public int VoteOption1 { get; set; }
 	[Sync( SyncFlags.FromHost )] public int VoteOption2 { get; set; }
 	[Sync( SyncFlags.FromHost )] public int VoteOption3 { get; set; }
@@ -57,6 +67,10 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	[Sync( SyncFlags.FromHost )] public int VoteMap2 { get; set; }
 	[Sync( SyncFlags.FromHost )] public int VoteMap3 { get; set; }
 	[Sync( SyncFlags.FromHost )] public int VoteMap4 { get; set; }
+	[Sync( SyncFlags.FromHost )] public string VoteCustomMap1 { get; set; } = string.Empty;
+	[Sync( SyncFlags.FromHost )] public string VoteCustomMap2 { get; set; } = string.Empty;
+	[Sync( SyncFlags.FromHost )] public string VoteCustomMap3 { get; set; } = string.Empty;
+	[Sync( SyncFlags.FromHost )] public string VoteCustomMap4 { get; set; } = string.Empty;
 
 	// Live HUD & Minigame-Specific Synced Telemetry
 	[Sync( SyncFlags.FromHost )] public string LiveObjectiveText { get; set; } = string.Empty;
@@ -105,6 +119,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	{
 		Instance = this;
 		RegisterModes();
+		CustomMapRegistry.Refresh( CustomMaps, CustomLobbyPrefab, AutoDiscoverCustomMaps );
 	}
 
 	protected override void OnEnabled()
@@ -112,6 +127,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		Instance = this;
 		if ( _modes.Count == 0 )
 			RegisterModes();
+		CustomMapRegistry.Refresh( CustomMaps, CustomLobbyPrefab, AutoDiscoverCustomMaps );
 	}
 
 	protected override void OnDestroy()
@@ -320,6 +336,8 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 
 	private void PopulateVoteOptions()
 	{
+		CustomMapRegistry.Refresh( CustomMaps, CustomLobbyPrefab, AutoDiscoverCustomMaps );
+
 		var unplayed = MinigameCatalog.All
 			.Where( m => !IsGamePlayed( m.Id ) )
 			.OrderBy( _ => Random.Shared.Int( 0, 10000 ) )
@@ -332,15 +350,35 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 			unplayed = MinigameCatalog.All.OrderBy( _ => Random.Shared.Int( 0, 10000 ) ).Take( 4 ).ToList();
 		}
 
+		(MapId Map, string CustomPath) PickMapOrCustom( MinigameId game )
+		{
+			var customs = CustomMapRegistry.GetCompatibleForGame( game ).ToList();
+			if ( customs.Count > 0 && Random.Shared.Float( 0f, 1f ) < 0.55f )
+			{
+				var chosenCustom = Random.Shared.FromList( customs );
+				return (MinigameCatalog.PickMapForGame( game ), chosenCustom.ResourcePath);
+			}
+			return (MinigameCatalog.PickMapForGame( game ), string.Empty);
+		}
+
 		VoteOption1 = unplayed.Count > 0 ? (int)unplayed[0].Id : 0;
 		VoteOption2 = unplayed.Count > 1 ? (int)unplayed[1].Id : 0;
 		VoteOption3 = unplayed.Count > 2 ? (int)unplayed[2].Id : 0;
 		VoteOption4 = unplayed.Count > 3 ? (int)unplayed[3].Id : 0;
 
-		VoteMap1 = unplayed.Count > 0 ? (int)MinigameCatalog.PickMapForGame( unplayed[0].Id ) : 0;
-		VoteMap2 = unplayed.Count > 1 ? (int)MinigameCatalog.PickMapForGame( unplayed[1].Id ) : 0;
-		VoteMap3 = unplayed.Count > 2 ? (int)MinigameCatalog.PickMapForGame( unplayed[2].Id ) : 0;
-		VoteMap4 = unplayed.Count > 3 ? (int)MinigameCatalog.PickMapForGame( unplayed[3].Id ) : 0;
+		var m1 = unplayed.Count > 0 ? PickMapOrCustom( unplayed[0].Id ) : (MapId.HubPlaza, string.Empty);
+		var m2 = unplayed.Count > 1 ? PickMapOrCustom( unplayed[1].Id ) : (MapId.HubPlaza, string.Empty);
+		var m3 = unplayed.Count > 2 ? PickMapOrCustom( unplayed[2].Id ) : (MapId.HubPlaza, string.Empty);
+		var m4 = unplayed.Count > 3 ? PickMapOrCustom( unplayed[3].Id ) : (MapId.HubPlaza, string.Empty);
+
+		VoteMap1 = (int)m1.Map;
+		VoteMap2 = (int)m2.Map;
+		VoteMap3 = (int)m3.Map;
+		VoteMap4 = (int)m4.Map;
+		VoteCustomMap1 = m1.CustomPath;
+		VoteCustomMap2 = m2.CustomPath;
+		VoteCustomMap3 = m3.CustomPath;
+		VoteCustomMap4 = m4.CustomPath;
 	}
 
 	private void TickVoting( List<HubPlayer> all, List<HubPlayer> ready )
@@ -365,14 +403,14 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		if ( PhaseTimer <= 0f )
 		{
 			var chosen = ResolveVotedOption( all, options );
-			StartMinigameBlock( chosen.Game, chosen.Map, all );
+			StartMinigameBlock( chosen.Game, chosen.Map, chosen.CustomMapPath, all );
 		}
 	}
 
-	private (MinigameId Game, MapId Map) ResolveVotedOption( List<HubPlayer> all, List<(MinigameId Game, MapId Map)> options )
+	private (MinigameId Game, MapId Map, string CustomMapPath) ResolveVotedOption( List<HubPlayer> all, List<(MinigameId Game, MapId Map, string CustomMapPath)> options )
 	{
 		if ( options.Count == 0 )
-			return (MinigameId.BombTag, MapId.NeonColosseum);
+			return (MinigameId.BombTag, MapId.NeonColosseum, string.Empty);
 
 		var counts = new int[options.Count];
 		foreach ( var p in all )
@@ -387,10 +425,11 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		return options[pickedSlot];
 	}
 
-	private void StartMinigameBlock( MinigameId game, MapId map, List<HubPlayer> all )
+	private void StartMinigameBlock( MinigameId game, MapId map, string customMapPath, List<HubPlayer> all )
 	{
 		ActiveGame = game;
 		ActiveMap = map;
+		ActiveCustomMapPath = customMapPath ?? string.Empty;
 		CurrentRoundNumber = 0;
 		GameBlockTimer = GameBlockDuration;
 		_modes.TryGetValue( game, out _currentMode );
@@ -409,7 +448,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	{
 		CurrentRoundNumber++;
 		ActiveChaosModifier = ChaosModifier.None;
-		SwitchArena( ActiveGame, ActiveMap );
+		SwitchArena( ActiveGame, ActiveMap, ActiveCustomMapPath );
 
 		Phase = HubPhase.Intro;
 		PhaseTimer = RoundCountdownDuration;
@@ -691,13 +730,33 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		BannerTimer = duration;
 	}
 
-	private void SwitchArena( MinigameId game, MapId map )
+	private void SwitchArena( MinigameId game, MapId map, string customMapPath = "" )
 	{
 		ActiveArenaGame = game;
 		ActiveMap = map;
+		ActiveCustomMapPath = customMapPath ?? string.Empty;
 		ArenaSeed = Random.Shared.Int( 1000, 999999 );
 		ArenaRevision++;
-		ArenaBuilder.Instance?.RebuildArena( ActiveArenaGame, ActiveMap, ArenaSeed, ArenaRevision );
+		ArenaBuilder.Instance?.RebuildArena( ActiveArenaGame, ActiveMap, ActiveCustomMapPath, ArenaSeed, ArenaRevision );
+	}
+
+	public MapInfo GetMapDisplayInfo( MapId map, string customMapPath )
+	{
+		if ( !string.IsNullOrWhiteSpace( customMapPath ) )
+		{
+			var custom = CustomMapRegistry.Find( customMapPath );
+			if ( custom is not null )
+				return new MapInfo( map, custom.Title, custom.Theme, custom.AccentHex );
+		}
+
+		if ( map == MapId.HubPlaza )
+		{
+			var customLobby = CustomMapRegistry.GetCustomLobby( CustomLobbyPrefab );
+			if ( customLobby is not null )
+				return new MapInfo( MapId.HubPlaza, customLobby.Title, customLobby.Theme, customLobby.AccentHex );
+		}
+
+		return MapCatalog.Get( map );
 	}
 
 	private void RespawnPlayers( List<HubPlayer> players )
@@ -725,13 +784,13 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		PlayedGamesBitmask |= (1 << (int)id);
 	}
 
-	public List<(MinigameId Game, MapId Map)> GetVoteOptions()
+	public List<(MinigameId Game, MapId Map, string CustomMapPath)> GetVoteOptions()
 	{
-		var list = new List<(MinigameId, MapId)>( 4 );
-		if ( VoteOption1 > 0 ) list.Add( ((MinigameId)VoteOption1, (MapId)VoteMap1) );
-		if ( VoteOption2 > 0 ) list.Add( ((MinigameId)VoteOption2, (MapId)VoteMap2) );
-		if ( VoteOption3 > 0 ) list.Add( ((MinigameId)VoteOption3, (MapId)VoteMap3) );
-		if ( VoteOption4 > 0 ) list.Add( ((MinigameId)VoteOption4, (MapId)VoteMap4) );
+		var list = new List<(MinigameId, MapId, string)>( 4 );
+		if ( VoteOption1 > 0 ) list.Add( ((MinigameId)VoteOption1, (MapId)VoteMap1, VoteCustomMap1 ?? string.Empty) );
+		if ( VoteOption2 > 0 ) list.Add( ((MinigameId)VoteOption2, (MapId)VoteMap2, VoteCustomMap2 ?? string.Empty) );
+		if ( VoteOption3 > 0 ) list.Add( ((MinigameId)VoteOption3, (MapId)VoteMap3, VoteCustomMap3 ?? string.Empty) );
+		if ( VoteOption4 > 0 ) list.Add( ((MinigameId)VoteOption4, (MapId)VoteMap4, VoteCustomMap4 ?? string.Empty) );
 		return list;
 	}
 
@@ -1025,7 +1084,29 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 			return;
 
 		var map = MinigameCatalog.PickMapForGame( target );
-		StartMinigameBlock( target, map, GetAllPlayers() );
+		StartMinigameBlock( target, map, string.Empty, GetAllPlayers() );
+	}
+
+	[Rpc.Host]
+	public void RequestForceCustomMap( int customMapIndex, int gameId )
+	{
+		if ( !Networking.IsHost || !Rpc.Caller.IsHost )
+			return;
+
+		CustomMapRegistry.Refresh( CustomMaps, CustomLobbyPrefab, AutoDiscoverCustomMaps );
+		var arenaCustoms = CustomMapRegistry.All.Where( c => !c.IsCustomLobby ).ToList();
+		if ( customMapIndex < 1 || customMapIndex > arenaCustoms.Count )
+		{
+			Log.Info( $"[Sidetron Hub] Ungültiger Custom-Map-Index {customMapIndex}. Verfügbar: 1..{arenaCustoms.Count} (nutze 'hub_maps')." );
+			return;
+		}
+
+		var entry = arenaCustoms[customMapIndex - 1];
+		var target = (MinigameId)gameId;
+		if ( !_modes.ContainsKey( target ) )
+			target = entry.CompatibleGames.Count > 0 ? entry.CompatibleGames[0] : MinigameId.BombTag;
+
+		StartMinigameBlock( target, MinigameCatalog.PickMapForGame( target ), entry.ResourcePath, GetAllPlayers() );
 	}
 
 	// ---- Broadcast Sync RPCs for Arena, Weapons, Audio & VFX ----
@@ -1122,4 +1203,24 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 
 	[ConCmd( "hub_play", Help = "Startet direkt eines der 18 Minigames (1-18, Host)." )]
 	public static void ConCmdPlay( int gameId ) => Instance?.RequestForceGame( gameId );
+
+	[ConCmd( "hub_maps", Help = "Listet alle gefundenen Custom Maps und ihre Index-Nummern auf." )]
+	public static void ConCmdListMaps()
+	{
+		if ( Instance.IsValid() )
+			CustomMapRegistry.Refresh( Instance.CustomMaps, Instance.CustomLobbyPrefab, Instance.AutoDiscoverCustomMaps );
+
+		var customs = CustomMapRegistry.All.Where( c => !c.IsCustomLobby ).ToList();
+		Log.Info( $"=== Sidetron Custom Maps ({customs.Count}) ===" );
+		for ( var i = 0; i < customs.Count; i++ )
+		{
+			Log.Info( $"  [{i + 1}] {customs[i].Title} ({customs[i].ResourcePath}) — {customs[i].CompatibleGames.Count} Modi" );
+		}
+		var lobby = CustomMapRegistry.GetCustomLobby( Instance?.CustomLobbyPrefab );
+		if ( lobby is not null )
+			Log.Info( $"  [LOBBY] {lobby.Title} ({lobby.ResourcePath})" );
+	}
+
+	[ConCmd( "hub_playcustom", Help = "Startet eine Custom Map per Index + optional Minigame-ID (z.B. 'hub_playcustom 1 17')." )]
+	public static void ConCmdPlayCustom( int mapIndex, int gameId = 0 ) => Instance?.RequestForceCustomMap( mapIndex, gameId );
 }

@@ -240,7 +240,7 @@ public sealed class SumoRingMode : IMinigameMode
 	{
 		foreach ( var p in activePlayers.ToList() )
 		{
-			if ( p.WorldPosition.z < -150f )
+			if ( p.WorldPosition.z < ArenaBuilder.CurrentKillZ )
 			{
 				if ( _lastAttacker.TryGetValue( p.GameObject.Id, out var attackerId ) )
 				{
@@ -435,7 +435,7 @@ public sealed class SpinnerSweepMode : IMinigameMode
 
 		foreach ( var p in activePlayers.ToList() )
 		{
-			if ( p.WorldPosition.z < -160f )
+			if ( p.WorldPosition.z < ArenaBuilder.CurrentKillZ )
 				gm.EliminatePlayer( p, $"{p.PlayerName} wurde vom Laser erwischt!" );
 		}
 

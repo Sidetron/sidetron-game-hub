@@ -18,7 +18,7 @@
 	var topThree = allPlayers.Take( 3 ).ToList();
 
 	var activeInfo = MinigameCatalog.Get( gm.ActiveGame != MinigameId.None ? gm.ActiveGame : gm.ActiveArenaGame );
-	var activeMapInfo = MapCatalog.Get( gm.ActiveMap );
+	var activeMapInfo = gm.GetMapDisplayInfo( gm.ActiveMap, gm.ActiveCustomMapPath );
 	var blockSec = MathF.Max( 0f, gm.GameBlockTimer.Relative );
 	var blockMin = (int)(blockSec / 60f);
 	var blockRem = (int)(blockSec % 60f);
@@ -99,7 +99,7 @@
 						@for ( var i = 0; i < opts.Count; i++ )
 						{
 							var gi = MinigameCatalog.Get( opts[i].Game );
-							var mi = MapCatalog.Get( opts[i].Map );
+							var mi = gm.GetMapDisplayInfo( opts[i].Map, opts[i].CustomMapPath );
 							var vCount = gm.GetVotesForSlot( i );
 							var isMine = local.IsValid() && local.VotedSlot == i;
 							<div class="vm-chip @(isMine ? "mine" : "")" style="border-color: @gi.AccentHex;">
@@ -423,7 +423,8 @@
 							{
 								var slot = i;
 								var gi = MinigameCatalog.Get( voteOptions[i].Game );
-								var mi = MapCatalog.Get( voteOptions[i].Map );
+								var mi = gm.GetMapDisplayInfo( voteOptions[i].Map, voteOptions[i].CustomMapPath );
+								var isCustom = !string.IsNullOrWhiteSpace( voteOptions[i].CustomMapPath );
 								var votes = gm.GetVotesForSlot( i );
 								var selected = local.IsValid() && local.VotedSlot == i;
 
@@ -433,7 +434,7 @@
 										<label class="tv-votes">@votes St.</label>
 									</div>
 									<label class="tv-title">@gi.Title</label>
-									<label class="tv-map">Map: @mi.Title</label>
+									<label class="tv-map">@(isCustom ? "Custom: " : "Map: ")@mi.Title</label>
 								</div>
 							}
 						</div>
@@ -533,6 +534,7 @@
 			hash.Add( gm.ActiveGame );
 			hash.Add( gm.ActiveArenaGame );
 			hash.Add( gm.ActiveMap );
+			hash.Add( gm.ActiveCustomMapPath );
 			hash.Add( gm.TournamentNumber );
 			hash.Add( gm.GamesCompletedInCycle );
 			hash.Add( gm.CurrentRoundNumber );
@@ -557,6 +559,10 @@
 			hash.Add( gm.VoteMap2 );
 			hash.Add( gm.VoteMap3 );
 			hash.Add( gm.VoteMap4 );
+			hash.Add( gm.VoteCustomMap1 );
+			hash.Add( gm.VoteCustomMap2 );
+			hash.Add( gm.VoteCustomMap3 );
+			hash.Add( gm.VoteCustomMap4 );
 			hash.Add( (int)MathF.Max( 0f, gm.GameBlockTimer.Relative ) );
 			hash.Add( (int)(MathF.Max( 0f, gm.PhaseTimer.Relative ) * 5f) );
 			hash.Add( (int)(MathF.Max( 0f, gm.BombTimer.Relative ) * 10f) );

@@ -136,7 +136,7 @@ public sealed class SniperDuelMode : IMinigameMode
 
 		foreach ( var p in activePlayers.ToList() )
 		{
-			if ( p.WorldPosition.z < -160f )
+			if ( p.WorldPosition.z < ArenaBuilder.CurrentKillZ )
 				gm.EliminatePlayer( p, $"{p.PlayerName} ist vom Hochhaus gestürzt!" );
 		}
 
@@ -615,7 +615,7 @@ public sealed class ShrinkingLMSMode : IMinigameMode
 
 		foreach ( var p in activePlayers.ToList() )
 		{
-			if ( p.WorldPosition.z < -150f )
+			if ( p.WorldPosition.z < ArenaBuilder.CurrentKillZ )
 			{
 				if ( _lastAttacker.TryGetValue( p.GameObject.Id, out var aid ) )
 				{
@@ -699,7 +699,7 @@ public sealed class OneInTheChamberMode : IMinigameMode
 	{
 		foreach ( var p in activePlayers.ToList() )
 		{
-			if ( p.WorldPosition.z < -160f )
+			if ( p.WorldPosition.z < ArenaBuilder.CurrentKillZ )
 				gm.EliminatePlayer( p, $"{p.PlayerName} ist abgestürzt!" );
 		}
 
@@ -971,7 +971,7 @@ public sealed class BumperArenaMode : IMinigameMode
 	{
 		foreach ( var p in activePlayers.ToList() )
 		{
-			if ( p.WorldPosition.z < -150f )
+			if ( p.WorldPosition.z < ArenaBuilder.CurrentKillZ )
 			{
 				if ( _lastAttacker.TryGetValue( p.GameObject.Id, out var aid ) )
 				{

@@ -26,13 +26,14 @@
 	{
 		var opt = options[SlotIndex];
 		var gameInfo = MinigameCatalog.Get( opt.Game );
-		var mapInfo = MapCatalog.Get( opt.Map );
+		var mapInfo = gm.GetMapDisplayInfo( opt.Map, opt.CustomMapPath );
+		var isCustom = !string.IsNullOrWhiteSpace( opt.CustomMapPath );
 		var votes = gm.GetVotesForSlot( SlotIndex );
 
 		<div class="sign active" style="border-color: @gameInfo.AccentHex;">
 			<label class="eyebrow" style="color: @gameInfo.AccentHex;">VOTING-FELD #@(SlotIndex + 1) · @gameInfo.Category</label>
 			<label class="title">@gameInfo.Title</label>
-			<label class="map">Map: @mapInfo.Title</label>
+			<label class="map">@(isCustom ? "Custom Map: " : "Map: ")@mapInfo.Title</label>
 			<div class="votes" style="background-color: @gameInfo.AccentHex;">@votes @(votes == 1 ? "STIMME" : "STIMMEN")</div>
 		</div>
 	}
@@ -68,6 +69,10 @@
 		hash.Add( gm.VoteMap2 );
 		hash.Add( gm.VoteMap3 );
 		hash.Add( gm.VoteMap4 );
+		hash.Add( gm.VoteCustomMap1 );
+		hash.Add( gm.VoteCustomMap2 );
+		hash.Add( gm.VoteCustomMap3 );
+		hash.Add( gm.VoteCustomMap4 );
 		if ( !IsWardrobe && gm.Phase == HubPhase.Voting )
 			hash.Add( gm.GetVotesForSlot( SlotIndex ) );
 		return hash.ToHashCode();

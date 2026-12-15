@@ -84,7 +84,10 @@ public sealed class ArenaBuilder : Component
 
 	public MinigameId BuiltGame { get; private set; } = MinigameId.None;
 	public MapId BuiltMap { get; private set; } = MapId.HubPlaza;
+	public string BuiltCustomMapPath { get; private set; } = string.Empty;
 	public int BuiltRevision { get; private set; } = -1;
+	public float ActiveKillZ { get; private set; } = -175f;
+	public static float CurrentKillZ => Instance.IsValid() ? Instance.ActiveKillZ : -175f;
 
 	public List<Transform> SpawnPoints { get; } = new();
 	public List<ArenaTile> DynamicTiles { get; } = new();
@@ -107,6 +110,8 @@ public sealed class ArenaBuilder : Component
 	private DirectionalLight _sunLight;
 	private Color _defaultSunColor = new( 1f, 0.98f, 0.94f, 1f );
 	private Color _defaultSkyColor = new( 0.26f, 0.34f, 0.48f, 1f );
+	private Color _activeSunColor = new( 1f, 0.98f, 0.94f, 1f );
+	private Color _activeSkyColor = new( 0.26f, 0.34f, 0.48f, 1f );
 	private bool _isBlackoutActive;
 
 	protected override void OnAwake()
@@ -140,6 +145,8 @@ public sealed class ArenaBuilder : Component
 		{
 			_defaultSunColor = _sunLight.LightColor;
 			_defaultSkyColor = _sunLight.SkyColor;
+			_activeSunColor = _defaultSunColor;
+			_activeSkyColor = _defaultSkyColor;
 		}
 	}
 
@@ -152,20 +159,26 @@ public sealed class ArenaBuilder : Component
 		if ( !gm.IsValid() )
 			return;
 
-		if ( BuiltGame != gm.ActiveArenaGame || BuiltMap != gm.ActiveMap || BuiltRevision != gm.ArenaRevision )
+		var targetCustomPath = gm.ActiveCustomMapPath ?? string.Empty;
+		if ( BuiltGame != gm.ActiveArenaGame || BuiltMap != gm.ActiveMap || BuiltCustomMapPath != targetCustomPath || BuiltRevision != gm.ArenaRevision )
 		{
-			RebuildArena( gm.ActiveArenaGame, gm.ActiveMap, gm.ArenaSeed, gm.ArenaRevision );
+			RebuildArena( gm.ActiveArenaGame, gm.ActiveMap, targetCustomPath, gm.ArenaSeed, gm.ArenaRevision );
 		}
 
 		UpdateDynamicVisuals( gm );
 		UpdateChaosLighting( gm );
 	}
 
-	public void RebuildArena( MinigameId game, MapId map, int seed, int revision )
+	public void RebuildArena( MinigameId game, MapId map, string customMapPath, int seed, int revision )
 	{
 		BuiltGame = game;
 		BuiltMap = map;
+		BuiltCustomMapPath = customMapPath ?? string.Empty;
 		BuiltRevision = revision;
+		ActiveKillZ = -175f;
+		_activeSunColor = _defaultSunColor;
+		_activeSkyColor = _defaultSkyColor;
+		_isBlackoutActive = false;
 
 		if ( _arenaRoot.IsValid() )
 			_arenaRoot.Destroy();
@@ -187,6 +200,22 @@ public sealed class ArenaBuilder : Component
 		_arenaRoot = new GameObject( true, $"DynamicArena_{map}_{game}" );
 		_arenaRoot.NetworkMode = NetworkMode.Never;
 
+		// Check if a Custom Map Prefab or Custom Lobby Prefab should be loaded
+		var effectiveCustomPath = BuiltCustomMapPath;
+		if ( string.IsNullOrWhiteSpace( effectiveCustomPath ) && map == MapId.HubPlaza )
+		{
+			var customLobby = CustomMapRegistry.GetCustomLobby( GameHubManager.Instance?.CustomLobbyPrefab );
+			if ( customLobby is not null )
+				effectiveCustomPath = customLobby.ResourcePath;
+		}
+
+		if ( !string.IsNullOrWhiteSpace( effectiveCustomPath ) && BuildCustomMap( effectiveCustomPath, game ) )
+		{
+			ApplyActiveSunLighting();
+			return;
+		}
+
+		ApplyActiveSunLighting();
 		var rng = new Random( seed == 0 ? 1337 : seed );
 
 		switch ( map )
@@ -221,6 +250,15 @@ public sealed class ArenaBuilder : Component
 		}
 	}
 
+	private void ApplyActiveSunLighting()
+	{
+		if ( !_sunLight.IsValid() )
+			return;
+
+		_sunLight.LightColor = _activeSunColor;
+		_sunLight.SkyColor = _activeSkyColor;
+	}
+
 	private void UpdateChaosLighting( GameHubManager gm )
 	{
 		if ( !_sunLight.IsValid() )
@@ -241,8 +279,7 @@ public sealed class ArenaBuilder : Component
 		}
 		else
 		{
-			_sunLight.LightColor = _defaultSunColor;
-			_sunLight.SkyColor = _defaultSkyColor;
+			ApplyActiveSunLighting();
 		}
 	}
 
@@ -363,6 +400,179 @@ public sealed class ArenaBuilder : Component
 	{
 		if ( index < 0 || index >= TargetPlates.Count ) return;
 		TargetPlates[index].IsActive = active;
+	}
+
+	// =========================================================================
+	// CUSTOM MAP / CUSTOM LOBBY PREFAB LOADER (Scene Editor & Hammer .vmap)
+	// =========================================================================
+	private bool BuildCustomMap( string customMapPath, MinigameId game )
+	{
+		var prefab = CustomMapRegistry.ResolvePrefab( customMapPath );
+		if ( prefab is null )
+			return false;
+
+		var prefabScene = SceneUtility.GetPrefabScene( prefab );
+		if ( prefabScene is null )
+			return false;
+
+		var inst = prefabScene.Clone( Transform.Zero, parent: _arenaRoot, startEnabled: true, name: $"CustomMap_{customMapPath}" );
+		if ( !inst.IsValid() )
+			return false;
+
+		inst.NetworkMode = NetworkMode.Never;
+
+		// Read root metadata (KillZ & optional lighting override)
+		var meta = inst.Components.Get<HubCustomMap>( FindMode.EverythingInSelfAndDescendants );
+		if ( meta.IsValid() )
+		{
+			ActiveKillZ = meta.KillZ;
+			if ( meta.OverrideSunLighting )
+			{
+				_activeSunColor = meta.SunColor;
+				_activeSkyColor = meta.SkyColor;
+			}
+		}
+
+		// 1. Collect player spawn points
+		foreach ( var sp in inst.Components.GetAll<HubSpawnPoint>( FindMode.EverythingInSelfAndDescendants ) )
+		{
+			if ( sp.IsValid() )
+				SpawnPoints.Add( sp.WorldTransform );
+		}
+		if ( SpawnPoints.Count == 0 )
+			AddRingSpawns( 12, 340f, 24f );
+
+		// 2. Wire Jump Pad markers
+		foreach ( var jm in inst.Components.GetAll<HubJumpPadMarker>( FindMode.EverythingInSelfAndDescendants ) )
+		{
+			if ( !jm.IsValid() ) continue;
+			var hasVisual = jm.GameObject.Components.Get<ModelRenderer>() is not null;
+			if ( !hasVisual )
+			{
+				SpawnJumpPad( $"CustomJumpPad_{jm.GameObject.Name}", jm.WorldPosition, jm.LaunchVelocity, 200f );
+			}
+			else
+			{
+				var pad = jm.GameObject.Components.GetOrCreate<HubJumpPad>();
+				pad.LaunchSpeed = jm.LaunchVelocity;
+				pad.Cooldown = jm.Cooldown;
+			}
+		}
+
+		// 3. Wire Lobby Voting Pads & Wardrobe Pedestal (for Custom Lobbies)
+		foreach ( var vm in inst.Components.GetAll<HubVotePadMarker>( FindMode.EverythingInSelfAndDescendants ) )
+		{
+			if ( !vm.IsValid() ) continue;
+			var padObj = vm.GameObject;
+			if ( padObj.Components.Get<ModelRenderer>() is null )
+			{
+				padObj = SpawnBox(
+					vm.IsWardrobePad ? "CustomWardrobePad" : $"CustomVotePad_{vm.SlotIndex}",
+					vm.WorldPosition,
+					new Vector3( 4.0f, 4.0f, 0.24f ),
+					vm.IsWardrobePad ? new Color( 0.98f, 0.78f, 0.16f, 1f ) : new Color( 0.22f, 0.30f, 0.48f, 1f )
+				);
+			}
+
+			var vp = padObj.Components.GetOrCreate<VotingZonePad>();
+			vp.SlotIndex = Math.Clamp( vm.SlotIndex, 0, 3 );
+			vp.IsWardrobePad = vm.IsWardrobePad;
+			vp.TriggerRadius = 110f;
+
+			SpawnVoteSign(
+				vm.IsWardrobePad ? "CustomWardrobeSign" : $"CustomVoteSign_{vm.SlotIndex}",
+				vm.WorldPosition + new Vector3( 0f, 0f, 145f ),
+				vp.SlotIndex,
+				vm.IsWardrobePad
+			);
+		}
+
+		// 4. Wire Shootable Target Plates (Sniper Duel & Custom Lobby aim practice)
+		if ( game == MinigameId.SniperDuel || game == MinigameId.None )
+		{
+			var tIdx = 0;
+			foreach ( var tm in inst.Components.GetAll<HubTargetMarker>( FindMode.EverythingInSelfAndDescendants ) )
+			{
+				if ( !tm.IsValid() ) continue;
+				SpawnTargetPlate( tIdx, tm.WorldPosition, tm.MoveRangeY, tIdx * 1.4f );
+				tIdx++;
+			}
+		}
+
+		// 5. Wire KOTH Hill Locations & Crown Pickup
+		foreach ( var hm in inst.Components.GetAll<HubHillMarker>( FindMode.EverythingInSelfAndDescendants ) )
+		{
+			if ( hm.IsValid() )
+				HillLocations.Add( hm.WorldPosition );
+		}
+		if ( HillLocations.Count == 0 )
+			HillLocations.Add( new Vector3( 0f, 0f, 16f ) );
+		SpawnHillAndCrownVisuals();
+
+		// 6. Wire Coin Rush / Chaos Weapon Drop slots
+		if ( game == MinigameId.CoinRush || game == MinigameId.ChaosEvent )
+		{
+			var cIdx = 0;
+			foreach ( var cm in inst.Components.GetAll<HubCoinSpawn>( FindMode.EverythingInSelfAndDescendants ) )
+			{
+				if ( !cm.IsValid() ) continue;
+				SpawnSingleCoinSlot( cIdx++, cm.WorldPosition, cm.IsDiamond );
+			}
+
+			// Fallback: if no HubCoinSpawn markers were placed, auto-place coins around spawn points!
+			if ( CoinSlots.Count == 0 )
+			{
+				SpawnSingleCoinSlot( cIdx++, new Vector3( 0f, 0f, 12f ), true );
+				for ( var i = 0; i < Math.Min( SpawnPoints.Count, 12 ); i++ )
+				{
+					SpawnSingleCoinSlot( cIdx++, SpawnPoints[i].Position, i % 4 == 0 );
+				}
+			}
+		}
+
+		// 7. Wire Spinner Sweep laser beams if played on a Custom Map
+		if ( game == MinigameId.SpinnerSweep )
+		{
+			SpinnerPivotLow = new GameObject( true, "SpinnerPivotLow" );
+			SpinnerPivotLow.SetParent( _arenaRoot, false );
+			SpinnerPivotLow.NetworkMode = NetworkMode.Never;
+			SpinnerPivotLow.WorldPosition = new Vector3( 0, 0, 24 );
+			SpawnVisualBox( "LowBeam", Vector3.Zero, new Vector3( 24.5f, 0.55f, 0.42f ), new Color( 1f, 0.14f, 0.24f, 1f ), SpinnerPivotLow );
+
+			SpinnerPivotHigh = new GameObject( false, "SpinnerPivotHigh" );
+			SpinnerPivotHigh.SetParent( _arenaRoot, false );
+			SpinnerPivotHigh.NetworkMode = NetworkMode.Never;
+			SpinnerPivotHigh.WorldPosition = new Vector3( 0, 0, 26 );
+			SpawnVisualBox( "SecondBeam", Vector3.Zero, new Vector3( 24.5f, 0.48f, 0.38f ), new Color( 1f, 0.58f, 0.12f, 1f ), SpinnerPivotHigh );
+		}
+
+		// 8. Wire rising Lava Plane if Floor is Lava is played on a Custom Map
+		if ( game == MinigameId.FloorIsLava )
+		{
+			LavaPlane = SpawnVisualBox( "LavaPlane", new Vector3( 0, 0, -45 ), new Vector3( 44, 44, 0.4f ), new Color( 1f, 0.28f, 0.04f, 0.92f ) );
+		}
+
+		return true;
+	}
+
+	private void SpawnSingleCoinSlot( int index, Vector3 pos, bool isDiamond )
+	{
+		var go = new GameObject( true, isDiamond ? $"Diamond_{index}" : $"Coin_{index}" );
+		go.SetParent( _arenaRoot, false );
+		go.NetworkMode = NetworkMode.Never;
+		go.WorldPosition = pos + Vector3.Up * 34f;
+		go.LocalScale = isDiamond ? new Vector3( 0.62f, 0.62f, 0.85f ) : new Vector3( 0.55f, 0.16f, 0.55f );
+
+		var mr = go.AddComponent<ModelRenderer>();
+		mr.Model = isDiamond ? Model.Cube : Model.Sphere;
+		mr.MaterialOverride = _defaultMat;
+		mr.Tint = isDiamond ? new Color( 0.18f, 0.92f, 1f, 1f ) : new Color( 1f, 0.84f, 0.12f, 1f );
+
+		CoinSlots.Add( new ArenaCoinSlot
+		{
+			Index = index, Position = pos, IsDiamond = isDiamond,
+			IsAvailable = true, Object = go, Renderer = mr
+		} );
 	}
 
 	// =========================================================================

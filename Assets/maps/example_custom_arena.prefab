@@ -1,0 +1,1360 @@
+{
+  "RootObject": {
+    "__guid": "d9e78da3-a334-4104-a7e6-8130ccbfbca3",
+    "__version": 1,
+    "Flags": 0,
+    "Name": "Sidetron Sky Temple",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkInterpolation": true,
+    "NetworkOrphaned": 0,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SidetronGameHub.HubCustomMap",
+        "__guid": "92ef0fd5-5e4d-4551-b6df-1ab4c541e6bd",
+        "__enabled": true,
+        "MapTitle": "Sky Temple (Beispiel-Map)",
+        "ThemeSubtitle": "Custom Map \u00b7 Schwebende Inseln & Sprungfelder",
+        "AccentColor": "0.18,0.84,0.96,1",
+        "IsCustomLobby": false,
+        "EnableInVoting": true,
+        "KillZ": -180,
+        "CompatibleGames": [
+          1,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          13,
+          15,
+          16,
+          17,
+          18
+        ],
+        "OverrideSunLighting": false,
+        "SunColor": "1,0.97,0.92,1",
+        "SkyColor": "0.25,0.36,0.54,1"
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "46cd8948-5111-444b-9146-0aa5adf76f29",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "TempleFloor",
+        "Position": "0,0,-25",
+        "Rotation": "0,0,0,1",
+        "Scale": "28,28,1",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "bcd104c7-0467-4699-ace8-cc04bb9745d4",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.15,0.2,0.3,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "169451d9-1acf-4d7a-93f7-a2b5595c52f9",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "6dc466c4-0e7d-4f6f-aef9-a22124c0c3e9",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "TempleInnerGoldTrim",
+        "Position": "0,0,-24",
+        "Rotation": "0,0,0,1",
+        "Scale": "12,12,1",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "6da3da15-cfcd-402a-b83d-fdbe89b399a7",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.24,0.3,0.44,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "4efa1adb-fb61-46d1-9f30-3a494cacc12b",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "a5d55e1b-0ece-49fd-a66a-af29ab71c417",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "CenterSanctuary",
+        "Position": "0,0,36",
+        "Rotation": "0,0,0,1",
+        "Scale": "5.2,5.2,1.44",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "80726741-9195-42b5-a619-49b7a364118c",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.92,0.68,0.18,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "f4fcb738-be51-4f76-866d-1e3bb9e1df7f",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "2560feaa-e68e-4de7-8e79-eb947e568416",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "StepN",
+        "Position": "0,175,18",
+        "Rotation": "0,0,0,1",
+        "Scale": "2.6,1.8,0.72",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "ac357e7c-36fe-4d84-b4e5-00bb5a651a41",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.76,0.5,0.16,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "75c723c1-47e9-42a9-9d8c-488a81607ed6",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "b33abd21-b30d-466d-847e-7b9b661bdd46",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "StepS",
+        "Position": "0,-175,18",
+        "Rotation": "0,0,0,1",
+        "Scale": "2.6,1.8,0.72",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "aba689d5-a355-44dd-a8bb-bf95e67466c3",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.76,0.5,0.16,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "d71cebee-aef6-4ec4-a312-df63f0988a99",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "a0fdb5dd-23ad-42a3-adce-fc9fa83b05ee",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "StepE",
+        "Position": "175,0,18",
+        "Rotation": "0,0,0,1",
+        "Scale": "1.8,2.6,0.72",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "1f689b02-641c-47a3-87b6-c4824fe21018",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.76,0.5,0.16,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "d9c16179-7974-496b-827d-68c2cd396334",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "600e2952-6bb2-4e8f-a73c-0630fb830392",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "StepW",
+        "Position": "-175,0,18",
+        "Rotation": "0,0,0,1",
+        "Scale": "1.8,2.6,0.72",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "040eba6f-f60b-4cf5-b96d-ff9cb612afe7",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.76,0.5,0.16,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "aa62f6c3-c368-47d3-abd5-32fa95f3fbf2",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "cc42f021-08ed-4f18-a9bf-f4acd1421620",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "PillarNE",
+        "Position": "360,360,75",
+        "Rotation": "0,0,0,1",
+        "Scale": "2.2,2.2,3",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "6d63b4b0-9a5d-4ea9-86d4-db0476697c12",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.26,0.42,0.68,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "ff958765-90c9-447d-9e5f-290ebebd5b5c",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "90257e07-49fa-4462-9ecc-7669efeea784",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "PillarNW",
+        "Position": "-360,360,75",
+        "Rotation": "0,0,0,1",
+        "Scale": "2.2,2.2,3",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "71d5d78b-2d05-4d99-92c6-de04d6f63e5b",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.26,0.42,0.68,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "498d2651-9955-4b79-b1a6-84dfc1940a81",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "f1e0194d-eca5-473c-9f3b-1cd322266c0c",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "PillarSE",
+        "Position": "360,-360,75",
+        "Rotation": "0,0,0,1",
+        "Scale": "2.2,2.2,3",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "5f3a3259-3169-4c3d-b455-c40ce9ed0b43",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.26,0.42,0.68,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "92ec1766-6762-4e67-bf31-439e2fe1b801",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "2570913f-7aed-43be-a95a-237ab2b2f67f",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "PillarSW",
+        "Position": "-360,-360,75",
+        "Rotation": "0,0,0,1",
+        "Scale": "2.2,2.2,3",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "3d3eb6cd-f35d-4cf7-ab78-188be2594284",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.26,0.42,0.68,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "c985d4c1-a5ca-493e-984d-a241dc022f4c",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "b806378e-cdd8-4b2b-89cb-d277b5486d23",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "BridgeN",
+        "Position": "0,760,-12",
+        "Rotation": "0,0,0,1",
+        "Scale": "2.2,4,0.5",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "bf8b82a1-5777-4e6c-a479-7f1ff3d75250",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.2,0.66,0.74,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "7e38034f-e892-4067-8844-bed3f23fa8d5",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "453df260-3b66-4a5d-b7d2-35f7d160b23d",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "IslandN",
+        "Position": "0,920,-12",
+        "Rotation": "0,0,0,1",
+        "Scale": "4.5,4.5,0.6",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "0f639b28-e15b-41e9-8af2-8c1d948c40bc",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.18,0.24,0.36,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "fd76105b-1c6c-4119-9053-54688384970e",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "d6cdcb2f-5254-4c1e-8922-fe7014005257",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "BridgeS",
+        "Position": "0,-760,-12",
+        "Rotation": "0,0,0,1",
+        "Scale": "2.2,4,0.5",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "81efc753-9e2c-4958-89fe-456855ce7aec",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.2,0.66,0.74,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "161afb67-62ef-43ed-bbff-68d1e1d7af9b",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "b8a1eba0-2f78-4516-8ebc-5f91ac2183e2",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "IslandS",
+        "Position": "0,-920,-12",
+        "Rotation": "0,0,0,1",
+        "Scale": "4.5,4.5,0.6",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "7d8e642d-f905-4fe3-81db-14730b9c126f",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.18,0.24,0.36,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "e0d31335-ed39-4a1e-9fee-4e4e389be8cd",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "c08ec4d8-73a8-4123-84f1-4fccd8ffb234",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "BridgeE",
+        "Position": "760,0,-12",
+        "Rotation": "0,0,0,1",
+        "Scale": "4,2.2,0.5",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "6feb7e2f-c64d-40c3-98f7-e446da9fa39e",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.2,0.66,0.74,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "91747d56-f9d7-42a8-9311-91bbaf4ddcae",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "54ab5542-8a48-48e9-82e4-a2e4201ccb5a",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "IslandE",
+        "Position": "920,0,-12",
+        "Rotation": "0,0,0,1",
+        "Scale": "4.5,4.5,0.6",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "34542229-10dd-4d66-b97d-353a95564f3c",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.18,0.24,0.36,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "3707d29c-fb94-4229-9c66-993b09d1e4f4",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "8539dfd6-3a6b-4a8f-952a-2fe581cee18c",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "BridgeW",
+        "Position": "-760,0,-12",
+        "Rotation": "0,0,0,1",
+        "Scale": "4,2.2,0.5",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "366c2c0b-f839-42a8-80eb-ac3a281a3bb9",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.2,0.66,0.74,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "45ca0518-4e60-402b-86a3-1260c832dd17",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "3b301c0b-e765-4aa6-81fa-8fad4be0a21f",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "IslandW",
+        "Position": "-920,0,-12",
+        "Rotation": "0,0,0,1",
+        "Scale": "4.5,4.5,0.6",
+        "Tags": "solid",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "92cd6d3e-0713-4278-bb3e-62eb96b3922d",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "MaterialGroup": null,
+            "MaterialOverride": "materials/default.vmat",
+            "Model": "models/dev/box.vmdl",
+            "RenderType": "On",
+            "Tint": "0.18,0.24,0.36,1"
+          },
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "37d1eec1-15b2-4453-b1aa-dac8ade43b0b",
+            "__enabled": true,
+            "Center": "0,0,0",
+            "IsTrigger": false,
+            "Scale": "50,50,50",
+            "Static": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "389c7e9a-eb27-4c9a-a7db-c175e29d6d37",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "JumpPad_NE",
+        "Position": "520,520,6",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubJumpPadMarker",
+            "__guid": "9a6be090-5a24-4c26-af93-b1f7f5aef611",
+            "__enabled": true,
+            "LaunchVelocity": 700,
+            "Cooldown": 0.45
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "1f822327-db2d-4d8f-b216-126c2958490d",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "JumpPad_SW",
+        "Position": "-520,-520,6",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubJumpPadMarker",
+            "__guid": "45bf2c45-d319-45a4-afc0-0d71394316e2",
+            "__enabled": true,
+            "LaunchVelocity": 700,
+            "Cooldown": 0.45
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "e7566089-477a-45cc-b492-89f3e39f7b60",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "SpawnPoint_1",
+        "Position": "500,0,20",
+        "Rotation": "0,0,-1,0",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubSpawnPoint",
+            "__guid": "53200e59-cab7-4418-8b71-cc2ba320cf73",
+            "__enabled": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "31408d2f-9272-4652-8ae9-530b16a72c11",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "SpawnPoint_2",
+        "Position": "353.6,353.6,20",
+        "Rotation": "0,0,-0.92388,0.38268",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubSpawnPoint",
+            "__guid": "296f1a38-4d17-4274-8be7-e78e542b6e9f",
+            "__enabled": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "511d4d39-2aaa-4b04-bc18-caa13c44926a",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "SpawnPoint_3",
+        "Position": "0,500,20",
+        "Rotation": "0,0,-0.70711,0.70711",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubSpawnPoint",
+            "__guid": "da06c5f3-1289-4598-bbee-96163017817b",
+            "__enabled": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "744ff29e-7705-460b-88b8-8fc85cc5b567",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "SpawnPoint_4",
+        "Position": "-353.6,353.6,20",
+        "Rotation": "0,0,-0.38268,0.92388",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubSpawnPoint",
+            "__guid": "4f6bd4bf-cec0-4a68-86ba-5c85d2ae7a66",
+            "__enabled": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "652e36a6-5652-40fb-8bc3-fb7e0e9b76fc",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "SpawnPoint_5",
+        "Position": "-500,0,20",
+        "Rotation": "0,0,-0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubSpawnPoint",
+            "__guid": "28b96ab9-a2a3-4a58-90e5-6bcfbac50c28",
+            "__enabled": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "923ce8a5-0831-4a7a-8f08-af0c88aa4ff5",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "SpawnPoint_6",
+        "Position": "-353.6,-353.6,20",
+        "Rotation": "0,0,0.38268,0.92388",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubSpawnPoint",
+            "__guid": "ee68c634-402b-45e8-aaef-ed97847273ee",
+            "__enabled": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "bcc0e537-98de-400d-bdd4-856a0fea0111",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "SpawnPoint_7",
+        "Position": "-0,-500,20",
+        "Rotation": "0,0,0.70711,0.70711",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubSpawnPoint",
+            "__guid": "4b44402b-2d19-4a01-970f-cd8d722814de",
+            "__enabled": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "72fa0253-5a51-49ad-ac14-2b0e8435fe80",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "SpawnPoint_8",
+        "Position": "353.6,-353.6,20",
+        "Rotation": "0,0,0.92388,0.38268",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubSpawnPoint",
+            "__guid": "72d3383e-220f-4f42-a314-300d94ed333c",
+            "__enabled": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "b522cea1-0e15-405a-979c-232c107e1eef",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "CoinSpawn_CenterDiamond",
+        "Position": "0,0,82",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubCoinSpawn",
+            "__guid": "976b5217-aa25-4127-925f-2a965866e194",
+            "__enabled": true,
+            "IsDiamond": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "a4a6ca51-a9fc-4a95-b673-583c0dc99fe9",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "CoinSpawn_1",
+        "Position": "0,920,18",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubCoinSpawn",
+            "__guid": "18b48408-81cd-444a-8c84-4d1dc6df9311",
+            "__enabled": true,
+            "IsDiamond": false
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "7228bc28-923e-4486-8729-05e08c2e0523",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "CoinSpawn_2",
+        "Position": "0,-920,18",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubCoinSpawn",
+            "__guid": "17dfc6c9-1251-4744-a3f6-00e6e93db27b",
+            "__enabled": true,
+            "IsDiamond": false
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "2254c318-9f18-4208-8396-b494be300af7",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "CoinSpawn_3",
+        "Position": "920,0,18",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubCoinSpawn",
+            "__guid": "abf67289-77f4-410d-a403-5db94c16a919",
+            "__enabled": true,
+            "IsDiamond": false
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "af8bc995-2faf-4898-b089-fc0f232e4c23",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "CoinSpawn_4",
+        "Position": "-920,0,18",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubCoinSpawn",
+            "__guid": "d60be60e-b7c9-4081-a6fc-34f3933351c6",
+            "__enabled": true,
+            "IsDiamond": false
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "86a4de58-fd80-42b4-a491-918c6743bf4b",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "HillMarker_1",
+        "Position": "0,0,74",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubHillMarker",
+            "__guid": "3dce5d02-92d1-481e-8bbc-49af3b699a1c",
+            "__enabled": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "aed589a7-05a8-45e9-9884-5091f96d7dc9",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "HillMarker_2",
+        "Position": "920,0,8",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubHillMarker",
+            "__guid": "dca792df-a5f4-43b8-91c5-5233ef7b7336",
+            "__enabled": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "1acde164-faed-40ac-848b-747256ab0570",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "HillMarker_3",
+        "Position": "-920,0,8",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubHillMarker",
+            "__guid": "1387645e-5984-428b-854d-80f192172470",
+            "__enabled": true
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "85772432-7b0d-4a3d-85da-022bb00cfb84",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "TargetMarker_N",
+        "Position": "0,640,130",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubTargetMarker",
+            "__guid": "7c8b9dff-a567-4bdb-9128-2ef1b34fbbf7",
+            "__enabled": true,
+            "MoveRangeY": 0
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "757c912f-e6f5-4094-ab35-2922ff70d8a4",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "TargetMarker_S",
+        "Position": "0,-640,130",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SidetronGameHub.HubTargetMarker",
+            "__guid": "470fc396-f7eb-4bb6-8500-ffec0e108238",
+            "__enabled": true,
+            "MoveRangeY": 0
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "ef33ed28-c30c-48b4-8dad-b26ee85e37e6",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "TempleLight_Center",
+        "Position": "0,0,220",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "light_point,light",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "a0545874-3ea1-4651-a13c-b42f58721a91",
+            "__enabled": true,
+            "Attenuation": 0.9,
+            "FogMode": "Enabled",
+            "FogStrength": 1,
+            "LightColor": "1.0,0.84,0.34,1",
+            "Radius": 950,
+            "Shadows": false
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "283e95ab-c7a3-46ad-9443-187104a3d1ad",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "TempleLight_North",
+        "Position": "0,860,160",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "light_point,light",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "8027b446-f457-496a-97fc-b2061cf27de1",
+            "__enabled": true,
+            "Attenuation": 0.9,
+            "FogMode": "Enabled",
+            "FogStrength": 1,
+            "LightColor": "0.16,0.86,0.98,1",
+            "Radius": 750,
+            "Shadows": false
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "bb56428e-83cd-49c5-9355-65de9cca9664",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "TempleLight_South",
+        "Position": "0,-860,160",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "light_point,light",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkInterpolation": true,
+        "NetworkOrphaned": 0,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "0f8169ef-1a80-46e1-90d4-9b7770473b9b",
+            "__enabled": true,
+            "Attenuation": 0.9,
+            "FogMode": "Enabled",
+            "FogStrength": 1,
+            "LightColor": "0.98,0.34,0.56,1",
+            "Radius": 750,
+            "Shadows": false
+          }
+        ],
+        "Children": []
+      }
+    ],
+    "__variables": [],
+    "__properties": {
+      "FixedUpdateFrequency": 50,
+      "MaxFixedUpdates": 5,
+      "NetworkFrequency": 30,
+      "NetworkInterpolation": true,
+      "PhysicsSubSteps": 1,
+      "ThreadedAnimation": true,
+      "TimeScale": 1,
+      "UseFixedUpdate": true,
+      "Metadata": {},
+      "NavMesh": {
+        "Enabled": false,
+        "IncludeStaticBodies": true,
+        "IncludeKeyframedBodies": true,
+        "EditorAutoUpdate": true,
+        "AgentHeight": 64,
+        "AgentRadius": 16,
+        "AgentStepSize": 18,
+        "AgentMaxSlope": 40,
+        "ExcludedBodies": "",
+        "IncludedBodies": ""
+      }
+    }
+  },
+  "ShowInMenu": true,
+  "MenuPath": "Sidetron/Custom Maps",
+  "MenuIcon": "map",
+  "DontBreakAsTemplate": false,
+  "ResourceVersion": 1,
+  "__references": [],
+  "__version": 1
+}

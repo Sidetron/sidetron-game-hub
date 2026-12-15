@@ -68,12 +68,23 @@
 
 ---
 
+## Eigene Maps & Custom Lobbies bauen (ohne Code!)
+
+Mit dem **Sidetron Map Builder** kannst du eigene Arenen oder eine eigene Lobby direkt im **s&box Scene-Editor** oder im **Hammer-Editor (`.vmap` über `MapInstance`)** bauen:
+- Eine fertige, sofort spielbare Beispiel-Map liegt unter **`Assets/maps/example_custom_arena.prefab`** (*Sky Temple*) — einfach duplizieren, anpassen und speichern!
+- Alle Custom Maps mit der Komponente **`Hub Custom Map (Root)`** werden automatisch erkannt und erscheinen direkt im **Lobby-Voting**.
+- Ausführliche Schritt-für-Schritt-Anleitung: siehe **[CUSTOM_MAPS.md](CUSTOM_MAPS.md)**.
+
+---
+
 ## Host-Konsolenbefehle
 
 - `hub_addbot` — Spawnt einen KI-Übungsbot (unterstützt alle 18 Minigames)
 - `hub_removebot` — Entfernt einen Bot
 - `hub_nextgame` — Beendet den aktuellen 5-Minuten-Block sofort & startet das nächste Voting
 - `hub_play <1-18>` — Startet direkt eines der 18 Minigames (`1` = BombTag … `18` = BumperArena)
+- `hub_maps` — Listet alle gefundenen Custom Maps mit ihrer Index-Nummer auf
+- `hub_playcustom <Map-Nr> [Game 1-18]` — Startet direkt eine Custom Map (z. B. `hub_playcustom 1 17`)
 
 ---
 
