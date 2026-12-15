@@ -1,8 +1,7 @@
 namespace SidetronGameHub;
 
 /// <summary>
-/// Host-only practice bot AI tailored to all 10 Sidetron Game Hub minigames so players can
-/// test and enjoy every game solo or fill small multiplayer lobbies.
+/// Host-only practice bot AI tailored to all 18 Sidetron Game Hub minigames (classic + PvP/weapon modes).
 /// </summary>
 [Title( "Hub Bot Brain" )]
 [Category( "Sidetron Game Hub" )]
@@ -12,12 +11,10 @@ public sealed class HubBotBrain : Component
 	private HubPlayer _player;
 	private TimeUntil _wanderTimer;
 	private Vector3 _wanderDir;
-	private float _reactionDelay;
 
 	protected override void OnStart()
 	{
 		_player = Components.Get<HubPlayer>();
-		_reactionDelay = Random.Shared.Float( 0.08f, 0.25f );
 	}
 
 	protected override void OnFixedUpdate()
@@ -34,14 +31,13 @@ public sealed class HubBotBrain : Component
 
 		if ( _wanderTimer <= 0f )
 		{
-			_wanderTimer = Random.Shared.Float( 0.6f, 1.4f );
+			_wanderTimer = Random.Shared.Float( 0.6f, 1.35f );
 			var a = Random.Shared.Float( 0f, MathF.PI * 2f );
 			_wanderDir = new Vector3( MathF.Cos( a ), MathF.Sin( a ), 0f );
 		}
 
-		if ( gm.Phase != HubPhase.RoundPlaying )
+		if ( gm.Phase != HubPhase.Playing )
 		{
-			// Casually roam Lobby Plaza
 			var toCenter = (-WorldPosition).WithZ( 0f );
 			var lobbyDir = (toCenter.Length > 340f ? toCenter.Normal : Vector3.Zero) + _wanderDir * 0.45f;
 			ApplyMove( lobbyDir, 720f );
@@ -54,7 +50,7 @@ public sealed class HubBotBrain : Component
 				ThinkBombTag( gm );
 				break;
 			case MinigameId.FloorIsLava:
-				ThinkFloorIsLava( gm );
+				ThinkFloorIsLava();
 				break;
 			case MinigameId.ColorPanic:
 				ThinkColorPanic( gm );
@@ -72,7 +68,8 @@ public sealed class HubBotBrain : Component
 				ThinkCrownChase( gm );
 				break;
 			case MinigameId.SumoRing:
-				ThinkSumoRing();
+			case MinigameId.BumperArena:
+				ThinkRingKnockout();
 				break;
 			case MinigameId.CoinRush:
 				ThinkCoinRush();
@@ -80,9 +77,163 @@ public sealed class HubBotBrain : Component
 			case MinigameId.SpinnerSweep:
 				ThinkSpinnerSweep( gm );
 				break;
+			case MinigameId.SniperDuel:
+				ThinkSniperDuel();
+				break;
+			case MinigameId.SplatPaint:
+				ThinkSplatPaint();
+				break;
+			case MinigameId.ShrinkingLMS:
+				ThinkShrinkingLMS();
+				break;
+			case MinigameId.ChaosEvent:
+			case MinigameId.OneInTheChamber:
+			case MinigameId.GunGameSprint:
+			case MinigameId.LaserTag:
+				ThinkPvpCombat();
+				break;
 			default:
 				ApplyMove( _wanderDir, 700f );
 				break;
+		}
+	}
+
+	private void ThinkSniperDuel()
+	{
+		// Strafe along own rooftop, aim across the gap at opponents or bonus target plates!
+		var foe = NearestAliveOpponent();
+		var arena = ArenaBuilder.Instance;
+
+		Vector3 aimTarget = Vector3.Zero;
+		bool hasTarget = false;
+
+		if ( foe.IsValid() )
+		{
+			aimTarget = foe.WorldPosition + Vector3.Up * 44f;
+			hasTarget = true;
+		}
+		else if ( arena.IsValid() )
+		{
+			var plate = arena.TargetPlates.FirstOrDefault( t => t.IsActive && t.Object.IsValid() );
+			if ( plate is not null )
+			{
+				aimTarget = plate.Object.WorldPosition;
+				hasTarget = true;
+			}
+		}
+
+		// Stay safely on own skyscraper roof
+		var roofCenterX = WorldPosition.x < 0f ? -520f : 520f;
+		var strafe = new Vector3( (roofCenterX - WorldPosition.x) * 0.01f, _wanderDir.y, 0f );
+		if ( WorldPosition.y > 420f ) strafe.y = -1f;
+		if ( WorldPosition.y < -420f ) strafe.y = 1f;
+		ApplyMove( strafe, 1200f, avoidObstacles: true, useSquareBounds: false );
+
+		if ( hasTarget )
+		{
+			var aim = (aimTarget - (WorldPosition + Vector3.Up * 58f)).Normal;
+			_player.BotAimDirection = aim;
+			_player.EyeAngles = Rotation.LookAt( aim, Vector3.Up ).Angles();
+			if ( Random.Shared.Float( 0f, 1f ) < 0.05f )
+				_player.BotWantsAction = true;
+		}
+	}
+
+	private void ThinkSplatPaint()
+	{
+		var arena = ArenaBuilder.Instance;
+		if ( !arena.IsValid() ) return;
+
+		var targetTile = arena.DynamicTiles
+			.Where( t => t.IsActive && t.OwnerPlayerId != _player.GameObject.Id )
+			.OrderBy( t => t.Center.Distance( WorldPosition ) )
+			.FirstOrDefault();
+
+		if ( targetTile is not null )
+		{
+			var to = (targetTile.Center - WorldPosition).WithZ( 0f );
+			var aim = (targetTile.Center - (WorldPosition + Vector3.Up * 56f)).Normal;
+			_player.BotAimDirection = aim;
+			if ( Random.Shared.Float( 0f, 1f ) < 0.16f )
+				_player.BotWantsAction = true;
+			if ( to.Length > 260f && _player.DashCooldownRemaining <= 0f )
+				_player.BotWantsDash = true;
+			ApplyMove( to.Length > 1f ? to.Normal : _wanderDir, 660f );
+			return;
+		}
+
+		ApplyMove( _wanderDir, 660f );
+	}
+
+	private void ThinkShrinkingLMS()
+	{
+		var arena = ArenaBuilder.Instance;
+		var safeCenter = (-WorldPosition).WithZ( 0f );
+		var foe = NearestAliveOpponent();
+
+		// Prioritize moving onto non-crumbling inner tiles
+		if ( arena.IsValid() )
+		{
+			var safeTile = arena.DynamicTiles
+				.Where( t => t.IsActive && !t.IsCrumbling )
+				.OrderBy( t => t.RingTier )
+				.ThenBy( t => t.Center.Distance( WorldPosition ) )
+				.FirstOrDefault();
+
+			if ( safeTile is not null && safeTile.Center.Distance( WorldPosition ) > 180f )
+			{
+				ApplyMove( (safeTile.Center - WorldPosition).WithZ( 0f ).Normal, 500f, avoidObstacles: false );
+				return;
+			}
+		}
+
+		if ( foe.IsValid() && foe.WorldPosition.Distance( WorldPosition ) < 175f )
+		{
+			var aim = (foe.WorldPosition - WorldPosition).WithZ( 0f ).Normal;
+			_player.BotAimDirection = aim;
+			_player.EyeAngles = new Angles( 0f, Rotation.LookAt( aim, Vector3.Up ).Angles().yaw, 0f );
+			_player.BotWantsAction = true;
+		}
+
+		ApplyMove( safeCenter.Length > 140f ? safeCenter.Normal : _wanderDir * 0.5f, 440f, avoidObstacles: false );
+	}
+
+	private void ThinkPvpCombat()
+	{
+		var foe = NearestAliveOpponent();
+		if ( !foe.IsValid() )
+		{
+			ApplyMove( _wanderDir, 760f );
+			return;
+		}
+
+		var delta = foe.WorldPosition - WorldPosition;
+		var dist = delta.Length;
+		var spec = WeaponCatalog.Get( _player.EquippedWeapon );
+		var meleeNeeded = spec.IsMelee || (_player.EquippedWeapon == WeaponId.ChamberPistol && _player.Ammo <= 0);
+
+		var aim = ((foe.WorldPosition + Vector3.Up * 44f) - (WorldPosition + Vector3.Up * 56f)).Normal;
+		_player.BotAimDirection = aim;
+		_player.EyeAngles = Rotation.LookAt( aim, Vector3.Up ).Angles();
+
+		if ( meleeNeeded )
+		{
+			if ( dist < 160f )
+				_player.BotWantsAction = true;
+			if ( dist > 140f && dist < 320f && _player.DashCooldownRemaining <= 0f )
+				_player.BotWantsDash = true;
+			ApplyMove( delta.WithZ( 0f ).Normal, 760f );
+		}
+		else
+		{
+			// Strafe at medium range and shoot when roughly clear
+			var flatDir = delta.WithZ( 0f ).Normal;
+			var strafe = new Vector3( -flatDir.y, flatDir.x, 0f ) * (_wanderDir.x >= 0f ? 0.7f : -0.7f);
+			var move = dist > 480f ? (flatDir + strafe * 0.4f) : (dist < 190f ? (-flatDir + strafe) : strafe);
+			ApplyMove( move, 760f );
+
+			if ( dist < spec.Range * 0.85f && Random.Shared.Float( 0f, 1f ) < 0.08f )
+				_player.BotWantsAction = true;
 		}
 	}
 
@@ -120,9 +271,8 @@ public sealed class HubBotBrain : Component
 		ApplyMove( _wanderDir, 800f );
 	}
 
-	private void ThinkFloorIsLava( GameHubManager gm )
+	private void ThinkFloorIsLava()
 	{
-		// Climb progressively toward jump pads and summit
 		Vector3 target;
 		if ( WorldPosition.z < 180f )
 			target = new Vector3( WorldPosition.x >= 0 ? 620f : -620f, WorldPosition.y >= 0 ? 620f : -620f, 0f );
@@ -149,8 +299,7 @@ public sealed class HubBotBrain : Component
 	private void ThinkColorPanic( GameHubManager gm )
 	{
 		var arena = ArenaBuilder.Instance;
-		if ( !arena.IsValid() )
-			return;
+		if ( !arena.IsValid() ) return;
 
 		var safeTile = arena.DynamicTiles
 			.Where( t => t.IsActive && t.ColorIndex == gm.TargetColorIndex )
@@ -179,10 +328,8 @@ public sealed class HubBotBrain : Component
 	private void ThinkTileDrop()
 	{
 		var arena = ArenaBuilder.Instance;
-		if ( !arena.IsValid() )
-			return;
+		if ( !arena.IsValid() ) return;
 
-		// Pick a nearby solid unbroken tile on our current or closest layer
 		var bestTile = arena.DynamicTiles
 			.Where( t => t.IsActive && !t.IsCrumbling && MathF.Abs( t.Center.z - WorldPosition.z ) < 120f )
 			.OrderBy( t => MathF.Abs( t.Center.Distance( WorldPosition ) - 180f ) )
@@ -209,7 +356,6 @@ public sealed class HubBotBrain : Component
 			return;
 		}
 
-		// Freeze on Yellow/Red (with small realistic human-like reaction)
 		if ( gm.TrafficLightState == 2 || (gm.TrafficLightState == 1 && gm.TrafficLightTimer.Relative < 0.45f) )
 		{
 			_player.BotWishDirection = Vector3.Zero;
@@ -230,9 +376,10 @@ public sealed class HubBotBrain : Component
 		var toZone = (gm.ObjectivePosition - WorldPosition).WithZ( 0f );
 		var foe = NearestAliveOpponent();
 
-		if ( foe.IsValid() && foe.WorldPosition.Distance( WorldPosition ) < 125f )
+		if ( foe.IsValid() && foe.WorldPosition.Distance( WorldPosition ) < 130f )
 		{
 			var lookFoe = (foe.WorldPosition - WorldPosition).WithZ( 0f ).Normal;
+			_player.BotAimDirection = lookFoe;
 			_player.EyeAngles = new Angles( 0f, Rotation.LookAt( lookFoe, Vector3.Up ).Angles().yaw, 0f );
 			_player.BotWantsAction = true;
 		}
@@ -268,8 +415,7 @@ public sealed class HubBotBrain : Component
 		{
 			var targetPos = gm.ObjectivePosition;
 			var holder = FindPlayer( gm.ObjectiveHolderId );
-			if ( holder.IsValid() )
-				targetPos = holder.WorldPosition;
+			if ( holder.IsValid() ) targetPos = holder.WorldPosition;
 
 			var to = (targetPos - WorldPosition).WithZ( 0f );
 			if ( to.Length < 125f && holder.IsValid() )
@@ -284,28 +430,27 @@ public sealed class HubBotBrain : Component
 		ApplyMove( _wanderDir, 800f );
 	}
 
-	private void ThinkSumoRing()
+	private void ThinkRingKnockout()
 	{
 		var distFromCenter = WorldPosition.WithZ( 0f ).Length;
 		var target = NearestAliveOpponent();
 
-		// Prioritize staying away from the edge
-		if ( distFromCenter > 330f )
+		if ( distFromCenter > 340f )
 		{
-			var safeCenter = (-WorldPosition).WithZ( 0f ).Normal;
-			ApplyMove( safeCenter, 440f, avoidObstacles: false );
+			ApplyMove( (-WorldPosition).WithZ( 0f ).Normal, 440f, avoidObstacles: false );
 			return;
 		}
 
 		if ( target.IsValid() )
 		{
 			var to = (target.WorldPosition - WorldPosition).WithZ( 0f );
-			if ( to.Length < 125f )
+			if ( to.Length < 150f )
 			{
+				_player.BotAimDirection = to.Normal;
 				_player.EyeAngles = new Angles( 0f, Rotation.LookAt( to.Normal, Vector3.Up ).Angles().yaw, 0f );
 				_player.BotWantsAction = true;
 			}
-			else if ( to.Length < 260f && _player.DashCooldownRemaining <= 0f )
+			else if ( to.Length < 270f && _player.DashCooldownRemaining <= 0f )
 			{
 				_player.BotWantsDash = true;
 			}
@@ -320,8 +465,7 @@ public sealed class HubBotBrain : Component
 	private void ThinkCoinRush()
 	{
 		var arena = ArenaBuilder.Instance;
-		if ( !arena.IsValid() )
-			return;
+		if ( !arena.IsValid() ) return;
 
 		var coin = arena.CoinSlots
 			.Where( c => c.IsAvailable )
@@ -345,7 +489,6 @@ public sealed class HubBotBrain : Component
 
 	private void ThinkSpinnerSweep( GameHubManager gm )
 	{
-		// Keep a steady radius around center and jump when beam sweeps near
 		var radial = WorldPosition.WithZ( 0f );
 		var radius = radial.Length;
 		var dirFromCenter = radius > 1f ? radial / radius : Vector3.Forward;
@@ -355,16 +498,11 @@ public sealed class HubBotBrain : Component
 		if ( radius > 420f ) desired -= dirFromCenter * 1.1f;
 		else if ( radius < 190f ) desired += dirFromCenter * 1.0f;
 
-		// Measure angle difference to rotating low beam (beam spans both angle and angle+180)
 		var myAngle = MathF.Atan2( WorldPosition.y, WorldPosition.x ) * (180f / MathF.PI);
 		var diff1 = MathF.Abs( NormalizeAngleDelta( myAngle - gm.SpinnerAngle ) );
 		var diff2 = MathF.Abs( NormalizeAngleDelta( myAngle - (gm.SpinnerAngle + 180f) ) );
-		var minDiff = MathF.Min( diff1, diff2 );
-
-		if ( minDiff < 26f )
-		{
+		if ( MathF.Min( diff1, diff2 ) < 26f )
 			_player.BotWantsJump = true;
-		}
 
 		ApplyMove( desired, 520f, avoidObstacles: false );
 	}
@@ -410,21 +548,21 @@ public sealed class HubBotBrain : Component
 						.Run();
 
 					if ( !highHit.Hit )
-					{
 						_player.BotWantsJump = true;
-					}
 					else
 					{
 						var slide = Vector3.Cross( lowHit.Normal, Vector3.Up ).WithZ( 0f ).Normal;
-						if ( Vector3.Dot( slide, dir ) < 0f )
-							slide = -slide;
+						if ( Vector3.Dot( slide, dir ) < 0f ) slide = -slide;
 						dir = (slide * 0.85f + lowHit.Normal.WithZ( 0f ) * 0.35f).Normal;
 					}
 				}
 			}
 
-			var yaw = Rotation.LookAt( dir, Vector3.Up ).Angles().yaw;
-			_player.EyeAngles = new Angles( 0f, yaw, 0f );
+			if ( _player.EquippedWeapon == WeaponId.None )
+			{
+				var yaw = Rotation.LookAt( dir, Vector3.Up ).Angles().yaw;
+				_player.EyeAngles = new Angles( 0f, yaw, 0f );
+			}
 		}
 
 		_player.BotWishDirection = dir;

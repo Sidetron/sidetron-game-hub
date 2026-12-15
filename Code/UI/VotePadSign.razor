@@ -1,0 +1,75 @@
+@using Sandbox;
+@using Sandbox.UI;
+@using SidetronGameHub;
+@inherits PanelComponent
+@namespace SidetronGameHub.UI
+
+@{
+	var gm = GameHubManager.Instance;
+	if ( !gm.IsValid() )
+		return;
+
+	var options = gm.GetVoteOptions();
+	var active = !IsWardrobe && gm.Phase == HubPhase.Voting && SlotIndex >= 0 && SlotIndex < options.Count;
+}
+
+<root>
+	@if ( IsWardrobe )
+	{
+		<div class="sign wardrobe">
+			<label class="eyebrow">KOSMETIK &amp; SKINS</label>
+			<label class="title">AVATAR-SHOP</label>
+			<label class="sub">Betreten oder Taste B drücken</label>
+		</div>
+	}
+	else if ( active )
+	{
+		var opt = options[SlotIndex];
+		var gameInfo = MinigameCatalog.Get( opt.Game );
+		var mapInfo = MapCatalog.Get( opt.Map );
+		var votes = gm.GetVotesForSlot( SlotIndex );
+
+		<div class="sign active" style="border-color: @gameInfo.AccentHex;">
+			<label class="eyebrow" style="color: @gameInfo.AccentHex;">VOTING-FELD #@(SlotIndex + 1) · @gameInfo.Category</label>
+			<label class="title">@gameInfo.Title</label>
+			<label class="map">Map: @mapInfo.Title</label>
+			<div class="votes" style="background-color: @gameInfo.AccentHex;">@votes @(votes == 1 ? "STIMME" : "STIMMEN")</div>
+		</div>
+	}
+	else
+	{
+		<div class="sign idle">
+			<label class="eyebrow">VOTING-ZONE #@(SlotIndex + 1)</label>
+			<label class="sub">Warte auf nächste Abstimmung...</label>
+		</div>
+	}
+</root>
+
+@code
+{
+	[Property] public int SlotIndex { get; set; }
+	[Property] public bool IsWardrobe { get; set; }
+
+	protected override int BuildHash()
+	{
+		var gm = GameHubManager.Instance;
+		if ( !gm.IsValid() )
+			return 0;
+
+		var hash = new HashCode();
+		hash.Add( IsWardrobe );
+		hash.Add( SlotIndex );
+		hash.Add( gm.Phase );
+		hash.Add( gm.VoteOption1 );
+		hash.Add( gm.VoteOption2 );
+		hash.Add( gm.VoteOption3 );
+		hash.Add( gm.VoteOption4 );
+		hash.Add( gm.VoteMap1 );
+		hash.Add( gm.VoteMap2 );
+		hash.Add( gm.VoteMap3 );
+		hash.Add( gm.VoteMap4 );
+		if ( !IsWardrobe && gm.Phase == HubPhase.Voting )
+			hash.Add( gm.GetVotesForSlot( SlotIndex ) );
+		return hash.ToHashCode();
+	}
+}

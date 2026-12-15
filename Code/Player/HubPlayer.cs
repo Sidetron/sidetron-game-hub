@@ -3,9 +3,9 @@ using Sandbox.Citizen;
 namespace SidetronGameHub;
 
 /// <summary>
-/// Unified player component for all 10 Sidetron Game Hub minigames and the Lobby Plaza.
-/// Handles movement, dashing, primary action (tag/shove/steal), spectator mode,
-/// Join-Next-Round preference, Citizen animations, and overhead Bomb/Crown visuals.
+/// Unified multiplayer player component for Sidetron Game Hub v2:
+/// movement, dash, modular weapons, health/ammo, 3D cosmetic hats & trails,
+/// blackout flashlight, wardrobe toggle, spectator orbit camera, and Citizen animations.
 /// </summary>
 [Title( "Hub Player" )]
 [Category( "Sidetron Game Hub" )]
@@ -18,63 +18,68 @@ public sealed class HubPlayer : Component
 	[Property] public float JumpStrength { get; set; } = 365f;
 	[Property] public float DashSpeed { get; set; } = 710f;
 	[Property] public float DashDuration { get; set; } = 0.22f;
-	[Property] public float DashCooldown { get; set; } = 3.2f;
-	[Property] public float ActionCooldown { get; set; } = 1.15f;
+	[Property] public float DashCooldown { get; set; } = 3.0f;
 	[Property] public float Gravity { get; set; } = 800f;
-	[Property] public float CameraDistance { get; set; } = 220f;
+	[Property] public float CameraDistance { get; set; } = 225f;
 	[Property] public float CameraHeight { get; set; } = 74f;
 
-	// ---- Host-authoritative synced hub & global score state ----
+	// ---- Host-authoritative synced hub, score & cosmetic state ----
 	[Sync( SyncFlags.FromHost )] public string PlayerName { get; set; } = "Player";
+	[Sync( SyncFlags.FromHost )] public string ProfileKey { get; set; } = "local";
 	[Sync( SyncFlags.FromHost )] public bool IsBot { get; set; }
 	[Sync( SyncFlags.FromHost )] public Color PlayerColor { get; set; } = Color.Cyan;
 
-	/// <summary>
-	/// True = Join next round automatically; False = Stay in Spectator mode.
-	/// </summary>
 	[Sync( SyncFlags.FromHost )] public bool WantsToPlay { get; set; } = true;
-
-	/// <summary>
-	/// True while alive and actively competing in the current round.
-	/// </summary>
 	[Sync( SyncFlags.FromHost )] public bool IsInRound { get; set; } = true;
-
-	/// <summary>
-	/// True when spectating (either opted out in lobby, joined mid-round, or eliminated).
-	/// </summary>
 	[Sync( SyncFlags.FromHost )] public bool IsSpectating { get; set; }
 
 	[Sync( SyncFlags.FromHost )] public int GlobalPoints { get; set; }
+	[Sync( SyncFlags.FromHost )] public int LifetimePoints { get; set; }
 	[Sync( SyncFlags.FromHost )] public int CurrentGamePoints { get; set; }
 	[Sync( SyncFlags.FromHost )] public int RoundPoints { get; set; }
 	[Sync( SyncFlags.FromHost )] public int RoundWins { get; set; }
 	[Sync( SyncFlags.FromHost )] public int GameWins { get; set; }
 	[Sync( SyncFlags.FromHost )] public int TournamentWins { get; set; }
 
-	[Sync( SyncFlags.FromHost )] public MinigameId VotedGame { get; set; } = MinigameId.None;
+	// Avatar Cosmetics (synced so everyone sees unlocked skins, 3D hats & trails!)
+	[Sync( SyncFlags.FromHost )] public string EquippedSkinId { get; set; } = "skin_sky";
+	[Sync( SyncFlags.FromHost )] public string EquippedHatId { get; set; } = "hat_none";
+	[Sync( SyncFlags.FromHost )] public string EquippedTrailId { get; set; } = "trail_none";
 
-	// Minigame-specific status flags
+	// Voting slot (0..3, -1 = not voted)
+	[Sync( SyncFlags.FromHost )] public int VotedSlot { get; set; } = -1;
+
+	// Minigame & PvP Weapon state
+	[Sync( SyncFlags.FromHost )] public WeaponId EquippedWeapon { get; set; } = WeaponId.None;
+	[Sync( SyncFlags.FromHost )] public int Health { get; set; } = 100;
+	[Sync( SyncFlags.FromHost )] public int Ammo { get; set; } = 1;
+	[Sync( SyncFlags.FromHost )] public int GunGameTier { get; set; }
+	[Sync( SyncFlags.FromHost )] public int Eliminations { get; set; }
 	[Sync( SyncFlags.FromHost )] public bool HasBomb { get; set; }
 	[Sync( SyncFlags.FromHost )] public bool HasCrown { get; set; }
 	[Sync( SyncFlags.FromHost )] public bool HasFinishedRace { get; set; }
 	[Sync( SyncFlags.FromHost )] public float SpeedMultiplier { get; set; } = 1.0f;
+	[Sync( SyncFlags.FromHost )] public float GravityMultiplier { get; set; } = 1.0f;
 
 	// ---- Owner-replicated movement & look state ----
 	[Sync( SyncFlags.Interpolate )] public Angles EyeAngles { get; set; }
 	[Sync] public Vector3 SyncVelocity { get; set; }
 	[Sync] public bool SyncIsGrounded { get; set; } = true;
 
-	// Local-only timers & camera state
+	// Local-only UI, cooldown & camera state
 	public TimeUntil DashCooldownRemaining { get; private set; }
 	public TimeUntil ActionCooldownRemaining { get; private set; }
+	public float CurrentActionMaxCooldown => WeaponCatalog.Get( EquippedWeapon ).Cooldown;
 	public bool IsDashing => _dashTimeRemaining > 0f;
 	public bool IsFirstPerson { get; private set; }
+	public bool IsWardrobeOpen { get; private set; }
 
 	// Bot steering inputs (host only)
 	internal Vector3 BotWishDirection { get; set; }
 	internal bool BotWantsJump { get; set; }
 	internal bool BotWantsDash { get; set; }
 	internal bool BotWantsAction { get; set; }
+	internal Vector3 BotAimDirection { get; set; }
 
 	private CharacterController _controller;
 	private SkinnedModelRenderer _bodyRenderer;
@@ -84,23 +89,37 @@ public sealed class HubPlayer : Component
 	private PointLight _bombLight;
 	private GameObject _crownVisual;
 
+	// Local procedural cosmetic & equipment attachments (rebuilt on all clients from synced IDs)
+	private GameObject _hatRoot;
+	private string _builtHatId = string.Empty;
+	private GameObject _weaponRoot;
+	private WeaponId _builtWeaponId = (WeaponId)(-1);
+	private GameObject _flashlightGo;
+	private SpotLight _flashlight;
+
 	private TimeUntil _dashTimeRemaining;
 	private Vector3 _dashDirection;
 	private float _spectatorYaw;
 	private bool _lastSpectating;
 	private TimeSince _nextDashPuff;
 	private TimeSince _nextAmbientSpark;
+	private TimeSince _nextCosmeticTrail;
+	private Material _defaultMat;
 
 	protected override void OnStart()
 	{
+		_defaultMat = Material.Load( "materials/default.vmat" );
 		_controller = Components.Get<CharacterController>();
 		CacheVisualChildren();
+		EnsureLocalFlashlight();
 
 		if ( !IsProxy && !IsBot )
 			Local = this;
 
 		_lastSpectating = !IsSpectating;
 		ApplySpectateState();
+		RebuildHatVisual();
+		RebuildWeaponVisual();
 		UpdateStatusVisuals();
 	}
 
@@ -108,6 +127,13 @@ public sealed class HubPlayer : Component
 	{
 		if ( Local == this )
 			Local = null;
+	}
+
+	public void SetWardrobeOpen( bool open )
+	{
+		if ( IsWardrobeOpen == open ) return;
+		IsWardrobeOpen = open;
+		HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick, open ? 1.15f : 0.88f );
 	}
 
 	private void CacheVisualChildren()
@@ -129,6 +155,22 @@ public sealed class HubPlayer : Component
 		_crownVisual = GameObject.Children.FirstOrDefault( c => c.Name == "CrownVisual" );
 	}
 
+	private void EnsureLocalFlashlight()
+	{
+		_flashlightGo = new GameObject( false, "ChaosFlashlight" );
+		_flashlightGo.SetParent( GameObject, false );
+		_flashlightGo.NetworkMode = NetworkMode.Never;
+		_flashlightGo.LocalPosition = new Vector3( 0, 0, 62 );
+
+		_flashlight = _flashlightGo.AddComponent<SpotLight>();
+		_flashlight.LightColor = new Color( 1f, 0.96f, 0.86f, 1f );
+		_flashlight.Radius = 1100f;
+		_flashlight.ConeInner = 18f;
+		_flashlight.ConeOuter = 38f;
+		_flashlight.Attenuation = 0.8f;
+		_flashlight.Shadows = true;
+	}
+
 	protected override void OnUpdate()
 	{
 		if ( Scene.IsEditor )
@@ -143,21 +185,34 @@ public sealed class HubPlayer : Component
 			ApplySpectateState();
 		}
 
+		if ( _builtHatId != EquippedHatId )
+			RebuildHatVisual();
+
+		if ( _builtWeaponId != EquippedWeapon )
+			RebuildWeaponVisual();
+
 		if ( !IsProxy && !IsBot )
 		{
-			HandleLookInput();
+			if ( Input.Pressed( "Wardrobe" ) )
+				SetWardrobeOpen( !IsWardrobeOpen );
 
-			if ( Input.Pressed( "View" ) )
-				IsFirstPerson = !IsFirstPerson;
+			// Close wardrobe automatically when a round starts playing
+			var gm = GameHubManager.Instance;
+			if ( IsWardrobeOpen && gm.IsValid() && gm.Phase == HubPhase.Playing )
+				IsWardrobeOpen = false;
 
-			if ( Input.Pressed( "SpectateToggle" ) )
+			if ( !IsWardrobeOpen )
 			{
-				GameHubManager.Instance?.RequestSetWantsToPlay( GameObject.Id, !WantsToPlay );
-			}
+				HandleLookInput();
 
-			if ( !IsSpectating && Input.Pressed( "Action" ) )
-			{
-				TriggerPrimaryAction();
+				if ( Input.Pressed( "View" ) )
+					IsFirstPerson = !IsFirstPerson;
+
+				if ( Input.Pressed( "SpectateToggle" ) )
+					gm?.RequestSetWantsToPlay( GameObject.Id, !WantsToPlay );
+
+				if ( !IsSpectating && Input.Pressed( "Action" ) )
+					TriggerPrimaryAction();
 			}
 
 			UpdateCamera();
@@ -165,6 +220,8 @@ public sealed class HubPlayer : Component
 
 		UpdateCitizenAnimation();
 		UpdateStatusVisuals();
+		UpdateCosmeticTrail();
+		UpdateFlashlight();
 	}
 
 	protected override void OnFixedUpdate()
@@ -179,9 +236,9 @@ public sealed class HubPlayer : Component
 		}
 
 		var gm = GameHubManager.Instance;
-		var frozenForCountdown = gm.IsValid() && gm.Phase == HubPhase.RoundCountdown;
+		var frozen = (gm.IsValid() && gm.Phase == HubPhase.Intro) || (!IsBot && IsWardrobeOpen);
 
-		HandleMovement( frozenForCountdown );
+		HandleMovement( frozen );
 
 		if ( IsBot && BotWantsAction )
 		{
@@ -256,8 +313,9 @@ public sealed class HubPlayer : Component
 			BroadcastDashTrailPuff();
 		}
 
-		var speed = BaseMoveSpeed * SpeedMultiplier.Clamp( 0.5f, 1.8f );
+		var speed = BaseMoveSpeed * SpeedMultiplier.Clamp( 0.5f, 2.0f );
 		var wishVelocity = IsDashing ? _dashDirection * DashSpeed : wishDir * speed;
+		var grav = Gravity * GravityMultiplier.Clamp( 0.25f, 1.5f );
 
 		if ( _controller.IsOnGround )
 		{
@@ -268,21 +326,28 @@ public sealed class HubPlayer : Component
 
 			if ( wantsJump )
 			{
-				_controller.Punch( Vector3.Up * JumpStrength );
+				var jumpForce = JumpStrength * (GravityMultiplier < 0.7f ? 1.25f : 1.0f);
+				_controller.Punch( Vector3.Up * jumpForce );
 				BroadcastJumpAnimation();
 			}
 		}
 		else
 		{
-			_controller.Acceleration = IsDashing ? 14f : 4.5f;
+			_controller.Acceleration = IsDashing ? 14f : 5.0f;
 			_controller.Accelerate( wishVelocity );
-			_controller.Velocity += Vector3.Down * Gravity * Time.Delta;
+			_controller.Velocity += Vector3.Down * grav * Time.Delta;
 		}
 
 		_controller.Move();
 
 		var flatVel = _controller.Velocity.WithZ( 0f );
-		if ( flatVel.LengthSquared > 350f )
+		if ( EquippedWeapon != WeaponId.None && !IsBot )
+		{
+			// Aim-aligned rotation when holding a ranged/melee PvP weapon
+			var targetRot = new Angles( 0f, EyeAngles.yaw, 0f ).ToRotation();
+			WorldRotation = Rotation.Slerp( WorldRotation, targetRot, Time.Delta * 16f );
+		}
+		else if ( flatVel.LengthSquared > 350f )
 		{
 			var targetRot = Rotation.LookAt( flatVel.Normal, Vector3.Up );
 			WorldRotation = Rotation.Slerp( WorldRotation, targetRot, Time.Delta * 14f );
@@ -303,16 +368,33 @@ public sealed class HubPlayer : Component
 			return;
 
 		var gm = GameHubManager.Instance;
-		if ( !gm.IsValid() || gm.Phase != HubPhase.RoundPlaying )
+		if ( !gm.IsValid() )
 			return;
 
-		ActionCooldownRemaining = ActionCooldown;
-		var aimDir = new Angles( 0f, EyeAngles.yaw, 0f ).ToRotation().Forward.WithZ( 0f ).Normal;
+		var spec = WeaponCatalog.Get( EquippedWeapon );
+		ActionCooldownRemaining = spec.Cooldown;
+
+		var aimDir = IsBot && BotAimDirection.LengthSquared > 0.01f
+			? BotAimDirection.Normal
+			: EyeAngles.Forward;
+
+		// Allow shooting practice targets while waiting in Hub Plaza!
+		if ( gm.Phase == HubPhase.Waiting || gm.Phase == HubPhase.Voting )
+		{
+			if ( gm.ActiveMap == MapId.HubPlaza )
+				gm.RequestLobbyPracticeShot( GameObject.Id, aimDir );
+			return;
+		}
+
+		if ( gm.Phase != HubPhase.Playing )
+			return;
+
 		gm.RequestPlayerAction( GameObject.Id, aimDir );
 
 		if ( !IsBot && Scene.Camera.IsValid() )
 		{
-			Scene.Camera.AddPunch( aimDir, 2.5f, 14f, 0.14f, 2f );
+			var punch = EquippedWeapon == WeaponId.SniperRifle ? 5.2f : (EquippedWeapon == WeaponId.BumperHammer ? 4.0f : 2.2f);
+			Scene.Camera.AddPunch( -aimDir, punch, 15f, 0.16f, 2.5f );
 		}
 	}
 
@@ -324,12 +406,11 @@ public sealed class HubPlayer : Component
 
 		var gm = GameHubManager.Instance;
 
-		// Spectator Orbit Camera (when watching from Lobby or eliminated mid-round)
 		if ( IsSpectating )
 		{
 			_spectatorYaw += Time.Delta * 14f;
 			var focus = new Vector3( 0f, 0f, 90f );
-			var orbitDist = 660f;
+			var orbitDist = 680f;
 
 			if ( gm.IsValid() )
 			{
@@ -347,18 +428,6 @@ public sealed class HubPlayer : Component
 				{
 					focus = new Vector3( 0f, 0f, MathF.Max( 120f, gm.LavaHeight + 160f ) );
 					orbitDist = 820f;
-				}
-				else if ( gm.ActiveArenaGame == MinigameId.RedLightGreenLight )
-				{
-					var leader = Scene.GetAllComponents<HubPlayer>()
-						.Where( p => p.IsValid() && p.IsInRound && !p.IsSpectating )
-						.OrderByDescending( p => p.WorldPosition.x )
-						.FirstOrDefault();
-					if ( leader.IsValid() )
-					{
-						focus = leader.WorldPosition + Vector3.Up * 80f;
-						orbitDist = 640f;
-					}
 				}
 			}
 
@@ -379,7 +448,7 @@ public sealed class HubPlayer : Component
 		}
 		else
 		{
-			var desiredPos = eyePos + lookRot.Backward * CameraDistance + lookRot.Right * 22f + Vector3.Up * 20f;
+			var desiredPos = eyePos + lookRot.Backward * CameraDistance + lookRot.Right * 26f + Vector3.Up * 20f;
 			var trace = Scene.Trace.Ray( eyePos, desiredPos )
 				.IgnoreGameObjectHierarchy( GameObject )
 				.WithoutTags( "player", "spectator", "trigger" )
@@ -401,6 +470,7 @@ public sealed class HubPlayer : Component
 			? ModelRenderer.ShadowRenderType.ShadowsOnly
 			: ModelRenderer.ShadowRenderType.On;
 
+		var skinColor = CosmeticsCatalog.GetSkin( EquippedSkinId ).PrimaryColor;
 		if ( HasBomb )
 		{
 			var pulse = 0.5f + 0.5f * MathF.Sin( Time.Now * 14f );
@@ -412,7 +482,7 @@ public sealed class HubPlayer : Component
 		}
 		else
 		{
-			_bodyRenderer.Tint = PlayerColor;
+			_bodyRenderer.Tint = skinColor;
 		}
 
 		if ( !_animHelper.IsValid() )
@@ -422,13 +492,38 @@ public sealed class HubPlayer : Component
 		_animHelper.WithWishVelocity( SyncVelocity );
 		_animHelper.IsGrounded = SyncIsGrounded;
 		_animHelper.WithLook( EyeAngles.Forward, 1f, 0.6f, 0.35f );
-		_animHelper.HoldType = HasBomb || HasCrown
-			? CitizenAnimationHelper.HoldTypes.HoldItem
-			: CitizenAnimationHelper.HoldTypes.None;
+		_animHelper.HoldType = EquippedWeapon switch
+		{
+			WeaponId.SniperRifle or WeaponId.LaserRifle or WeaponId.PaintBlaster => CitizenAnimationHelper.HoldTypes.Rifle,
+			WeaponId.ChamberPistol => CitizenAnimationHelper.HoldTypes.Pistol,
+			WeaponId.BumperHammer => CitizenAnimationHelper.HoldTypes.HoldItem,
+			_ => (HasBomb || HasCrown) ? CitizenAnimationHelper.HoldTypes.HoldItem : CitizenAnimationHelper.HoldTypes.None
+		};
 	}
 
 	private void UpdateStatusVisuals()
 	{
+		if ( _hatRoot.IsValid() )
+		{
+			var showHat = !IsSpectating && !(!IsProxy && !IsBot && IsFirstPerson) && !HasBomb && !HasCrown;
+			_hatRoot.Enabled = showHat;
+			if ( showHat && EquippedHatId == "hat_halo" )
+			{
+				_hatRoot.LocalPosition = new Vector3( 0, 0, 78f + MathF.Sin( Time.Now * 4f ) * 3f );
+				_hatRoot.LocalRotation = new Angles( 0, Time.Now * 80f, 0 ).ToRotation();
+			}
+		}
+
+		if ( _weaponRoot.IsValid() )
+		{
+			var showWep = !IsSpectating && EquippedWeapon != WeaponId.None;
+			_weaponRoot.Enabled = showWep;
+			if ( showWep )
+			{
+				_weaponRoot.LocalRotation = new Angles( EyeAngles.pitch * 0.35f, 0f, 0f ).ToRotation();
+			}
+		}
+
 		if ( _bombVisual.IsValid() )
 		{
 			var showBomb = !IsSpectating && HasBomb;
@@ -475,6 +570,154 @@ public sealed class HubPlayer : Component
 		}
 	}
 
+	private void UpdateCosmeticTrail()
+	{
+		if ( IsSpectating || EquippedTrailId == "trail_none" || string.IsNullOrEmpty( EquippedTrailId ) )
+			return;
+
+		if ( SyncVelocity.WithZ( 0f ).Length < 140f || _nextCosmeticTrail < 0.085f )
+			return;
+
+		_nextCosmeticTrail = 0f;
+		Color col;
+		if ( EquippedTrailId == "trail_rainbow" )
+		{
+			var hue = (Time.Now * 140f) % 360f;
+			col = new ColorHsv( hue, 0.9f, 1f ).ToColor();
+		}
+		else
+		{
+			col = CosmeticsCatalog.GetTrail( EquippedTrailId ).PrimaryColor;
+		}
+
+		HubVfx.SpawnFloatingSpark( Scene, WorldPosition + Vector3.Up * 18f, col, 48f );
+	}
+
+	private void UpdateFlashlight()
+	{
+		if ( !_flashlightGo.IsValid() ) return;
+		var gm = GameHubManager.Instance;
+		var on = !IsSpectating && gm.IsValid() && gm.Phase == HubPhase.Playing
+			&& gm.ActiveArenaGame == MinigameId.ChaosEvent
+			&& gm.ActiveChaosModifier == ChaosModifier.BlackoutFlashlight;
+
+		_flashlightGo.Enabled = on;
+		if ( on )
+		{
+			_flashlightGo.WorldRotation = EyeAngles.ToRotation();
+		}
+	}
+
+	private void RebuildHatVisual()
+	{
+		_builtHatId = EquippedHatId;
+		if ( _hatRoot.IsValid() )
+			_hatRoot.Destroy();
+
+		if ( string.IsNullOrEmpty( EquippedHatId ) || EquippedHatId == "hat_none" )
+			return;
+
+		_hatRoot = new GameObject( true, "HatVisual" );
+		_hatRoot.SetParent( GameObject, false );
+		_hatRoot.NetworkMode = NetworkMode.Never;
+		_hatRoot.LocalPosition = new Vector3( 0, 0, 72f );
+
+		switch ( EquippedHatId )
+		{
+			case "hat_party":
+				AddPart( _hatRoot, Model.Cube, new Vector3( 0, 0, 6 ), new Vector3( 0.28f, 0.28f, 0.36f ), new Color( 0.98f, 0.32f, 0.62f, 1f ) );
+				AddPart( _hatRoot, Model.Sphere, new Vector3( 0, 0, 17 ), new Vector3( 0.16f ), new Color( 1f, 0.88f, 0.2f, 1f ) );
+				break;
+
+			case "hat_visor":
+				AddPart( _hatRoot, Model.Cube, new Vector3( 9, 0, -4 ), new Vector3( 0.16f, 0.38f, 0.12f ), new Color( 0.12f, 0.94f, 1f, 1f ) );
+				break;
+
+			case "hat_tophat":
+				AddPart( _hatRoot, Model.Cube, new Vector3( 0, 0, 2 ), new Vector3( 0.44f, 0.44f, 0.06f ), new Color( 0.12f, 0.12f, 0.16f, 1f ) );
+				AddPart( _hatRoot, Model.Cube, new Vector3( 0, 0, 10 ), new Vector3( 0.28f, 0.28f, 0.34f ), new Color( 0.12f, 0.12f, 0.16f, 1f ) );
+				AddPart( _hatRoot, Model.Cube, new Vector3( 0, 0, 5 ), new Vector3( 0.30f, 0.30f, 0.08f ), new Color( 1f, 0.82f, 0.16f, 1f ) );
+				break;
+
+			case "hat_viking":
+				AddPart( _hatRoot, Model.Sphere, new Vector3( 0, 0, 2 ), new Vector3( 0.38f, 0.38f, 0.22f ), new Color( 0.48f, 0.52f, 0.60f, 1f ) );
+				AddPart( _hatRoot, Model.Cube, new Vector3( 0, 13, 8 ), new Vector3( 0.10f, 0.24f, 0.22f ), new Color( 0.94f, 0.92f, 0.84f, 1f ) );
+				AddPart( _hatRoot, Model.Cube, new Vector3( 0, -13, 8 ), new Vector3( 0.10f, 0.24f, 0.22f ), new Color( 0.94f, 0.92f, 0.84f, 1f ) );
+				break;
+
+			case "hat_halo":
+				AddPart( _hatRoot, Model.Cube, new Vector3( 0, 10, 8 ), new Vector3( 0.42f, 0.06f, 0.06f ), new Color( 1f, 0.92f, 0.28f, 1f ) );
+				AddPart( _hatRoot, Model.Cube, new Vector3( 0, -10, 8 ), new Vector3( 0.42f, 0.06f, 0.06f ), new Color( 1f, 0.92f, 0.28f, 1f ) );
+				AddPart( _hatRoot, Model.Cube, new Vector3( 10, 0, 8 ), new Vector3( 0.06f, 0.42f, 0.06f ), new Color( 1f, 0.92f, 0.28f, 1f ) );
+				AddPart( _hatRoot, Model.Cube, new Vector3( -10, 0, 8 ), new Vector3( 0.06f, 0.42f, 0.06f ), new Color( 1f, 0.92f, 0.28f, 1f ) );
+				break;
+
+			case "hat_crown":
+				AddPart( _hatRoot, Model.Cube, new Vector3( 0, 0, 4 ), new Vector3( 0.36f, 0.36f, 0.18f ), new Color( 1f, 0.82f, 0.12f, 1f ) );
+				AddPart( _hatRoot, Model.Sphere, new Vector3( 8, 0, 10 ), new Vector3( 0.10f ), new Color( 0.96f, 0.18f, 0.32f, 1f ) );
+				AddPart( _hatRoot, Model.Sphere, new Vector3( -8, 0, 10 ), new Vector3( 0.10f ), new Color( 0.16f, 0.88f, 1f, 1f ) );
+				break;
+		}
+	}
+
+	private void RebuildWeaponVisual()
+	{
+		_builtWeaponId = EquippedWeapon;
+		if ( _weaponRoot.IsValid() )
+			_weaponRoot.Destroy();
+
+		if ( EquippedWeapon == WeaponId.None )
+			return;
+
+		_weaponRoot = new GameObject( true, "WeaponVisual" );
+		_weaponRoot.SetParent( GameObject, false );
+		_weaponRoot.NetworkMode = NetworkMode.Never;
+		_weaponRoot.LocalPosition = new Vector3( 18f, -13f, 46f );
+
+		var spec = WeaponCatalog.Get( EquippedWeapon );
+
+		switch ( EquippedWeapon )
+		{
+			case WeaponId.SniperRifle:
+				AddPart( _weaponRoot, Model.Cube, new Vector3( 16, 0, 0 ), new Vector3( 0.95f, 0.12f, 0.14f ), new Color( 0.16f, 0.20f, 0.28f, 1f ) );
+				AddPart( _weaponRoot, Model.Cube, new Vector3( 12, 0, 6 ), new Vector3( 0.34f, 0.09f, 0.09f ), spec.BeamColor );
+				break;
+
+			case WeaponId.PaintBlaster:
+				AddPart( _weaponRoot, Model.Cube, new Vector3( 10, 0, 0 ), new Vector3( 0.56f, 0.18f, 0.18f ), new Color( 0.22f, 0.24f, 0.32f, 1f ) );
+				AddPart( _weaponRoot, Model.Sphere, new Vector3( 10, 0, 8 ), new Vector3( 0.26f ), CosmeticsCatalog.GetSkin( EquippedSkinId ).PrimaryColor );
+				break;
+
+			case WeaponId.LaserRifle:
+				AddPart( _weaponRoot, Model.Cube, new Vector3( 12, 0, 0 ), new Vector3( 0.70f, 0.14f, 0.16f ), new Color( 0.18f, 0.22f, 0.30f, 1f ) );
+				AddPart( _weaponRoot, Model.Cube, new Vector3( 22, 0, 1 ), new Vector3( 0.28f, 0.10f, 0.10f ), spec.BeamColor );
+				break;
+
+			case WeaponId.ChamberPistol:
+				AddPart( _weaponRoot, Model.Cube, new Vector3( 8, 0, 2 ), new Vector3( 0.36f, 0.10f, 0.14f ), new Color( 1f, 0.84f, 0.14f, 1f ) );
+				break;
+
+			case WeaponId.BumperHammer:
+				AddPart( _weaponRoot, Model.Cube, new Vector3( 10, 0, 6 ), new Vector3( 0.10f, 0.10f, 0.72f ), new Color( 0.32f, 0.36f, 0.44f, 1f ) );
+				AddPart( _weaponRoot, Model.Cube, new Vector3( 14, 0, 22 ), new Vector3( 0.46f, 0.62f, 0.34f ), new Color( 0.98f, 0.28f, 0.62f, 1f ) );
+				break;
+		}
+	}
+
+	private void AddPart( GameObject parent, Model model, Vector3 localPos, Vector3 scale, Color tint )
+	{
+		var go = new GameObject( true, "Part" );
+		go.SetParent( parent, false );
+		go.NetworkMode = NetworkMode.Never;
+		go.LocalPosition = localPos;
+		go.LocalScale = scale;
+
+		var mr = go.AddComponent<ModelRenderer>();
+		mr.Model = model;
+		mr.MaterialOverride = _defaultMat;
+		mr.Tint = tint;
+	}
+
 	private void ApplySpectateState()
 	{
 		GameObject.Tags.Set( "player", !IsSpectating );
@@ -504,7 +747,7 @@ public sealed class HubPlayer : Component
 		WorldRotation = rotation;
 
 		var angles = rotation.Angles();
-		EyeAngles = new Angles( 12f, angles.yaw, 0f );
+		EyeAngles = new Angles( 8f, angles.yaw, 0f );
 
 		if ( _controller.IsValid() )
 			_controller.Velocity = Vector3.Zero;
@@ -545,6 +788,6 @@ public sealed class HubPlayer : Component
 	[Rpc.Broadcast( NetFlags.Unreliable | NetFlags.OwnerOnly )]
 	private void BroadcastDashTrailPuff()
 	{
-		HubVfx.SpawnDashPuff( Scene, WorldPosition + Vector3.Up * 34f, HasBomb ? new Color( 1f, 0.42f, 0.14f, 0.85f ) : new Color( 0.22f, 0.88f, 1f, 0.82f ) );
+		HubVfx.SpawnDashPuff( Scene, WorldPosition + Vector3.Up * 34f, HasBomb ? new Color( 1f, 0.42f, 0.14f, 0.85f ) : CosmeticsCatalog.GetSkin( EquippedSkinId ).PrimaryColor );
 	}
 }

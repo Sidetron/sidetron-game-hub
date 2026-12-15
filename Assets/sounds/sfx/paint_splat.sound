@@ -1,0 +1,18 @@
+{
+  "UI": false,
+  "Volume": "0.78",
+  "Pitch": "0.90,1.15,0",
+  "Decibels": 75,
+  "SelectionMode": "Random",
+  "Sounds": [
+    "sounds/sfx/paint_splat.vsnd"
+  ],
+  "Occlusion": false,
+  "AirAbsorption": false,
+  "Transmission": false,
+  "OcclusionRadius": 64,
+  "DistanceAttenuation": true,
+  "Distance": 3000,
+  "__references": [],
+  "__version": 0
+}

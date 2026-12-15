@@ -13,8 +13,8 @@ public sealed class BombTagMode : IMinigameMode
 
 	public void OnRoundStart( GameHubManager gm, List<HubPlayer> activePlayers )
 	{
-		gm.CurrentFuseDuration = 16.0f;
-		gm.RoundTimer = 90f;
+		gm.CurrentFuseDuration = 13.0f;
+		gm.RoundTimer = 45f;
 		_lastTagTime = 1f;
 		AssignBombToRandom( gm, activePlayers );
 	}
@@ -154,7 +154,7 @@ public sealed class FloorIsLavaMode : IMinigameMode
 	public void OnRoundStart( GameHubManager gm, List<HubPlayer> activePlayers )
 	{
 		gm.LavaHeight = -35f;
-		gm.RoundTimer = 55f;
+		gm.RoundTimer = 42f;
 		_pointTick = 0f;
 		gm.LiveObjectiveText = "KLETTERE NACH OBEN — LAVA STEIGT!";
 		gm.LiveSubText = "Nutze die Jump Pads in den Ecken!";
@@ -232,8 +232,8 @@ public sealed class ColorPanicMode : IMinigameMode
 	public void OnRoundStart( GameHubManager gm, List<HubPlayer> activePlayers )
 	{
 		_wave = 0;
-		_seekDuration = 4.4f;
-		gm.RoundTimer = 75f;
+		_seekDuration = 4.2f;
+		gm.RoundTimer = 45f;
 		gm.PanicTilesDropped = false;
 		StartNextWave( gm );
 	}
@@ -331,7 +331,7 @@ public sealed class TileDropMode : IMinigameMode
 
 	public void OnRoundStart( GameHubManager gm, List<HubPlayer> activePlayers )
 	{
-		gm.RoundTimer = 75f;
+		gm.RoundTimer = 45f;
 		_pointTick = 0f;
 		_gracePeriod = 0f;
 
@@ -431,7 +431,7 @@ public sealed class RedLightGreenLightMode : IMinigameMode
 	{
 		_finishOrder = 0;
 		_firstFinisher = null;
-		gm.RoundTimer = 60f;
+		gm.RoundTimer = 42f;
 		gm.TrafficLightState = 0; // Green
 		gm.TrafficLightTimer = Random.Shared.Float( 2.8f, 4.4f );
 		gm.SetBanner( "GRÜNES LICHT — RENN LOS!", 1.8f );

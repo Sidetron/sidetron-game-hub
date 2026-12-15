@@ -6,12 +6,12 @@ using SidetronGameHub.UI;
 namespace SidetronGameHub;
 
 /// <summary>
-/// Central host-authoritative manager for Sidetron Game Hub:
-/// - Lobby Waiting + Spectate / Join-Next-Round preference
-/// - Game Voting among remaining unplayed games in the 10-game Championship Cycle
-/// - 5-Minute Multi-Round Game Blocks per minigame
-/// - Global Scoreboard points & wins tracking across all 10 games
-/// - Grand Championship Finale after 10 games -> automatic fresh cycle
+/// Central host-authoritative manager for Sidetron Game Hub v2:
+/// - Clean round state machine (Waiting -> Voting -> Intro -> Playing -> RoundEnd -> GameOver -> TournamentOver)
+/// - 18 Minigames (10 classics + 8 PvP/Chaos modes) paired with 8 standalone detailed maps
+/// - Physical Lobby Voting Zones + Interactive Map+Game Voting UI
+/// - Persistent Global Points & Avatar Cosmetics (Skins, 3D Hats, Trails) via FileSystem.Data
+/// - Modular Weapon equipping & cleanup, Lobby Target Practice, and Practice Bots
 /// </summary>
 [Title( "Game Hub Manager" )]
 [Category( "Sidetron Game Hub" )]
@@ -22,18 +22,20 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 
 	[Property, Group( "Lobby" )] public bool AutoStartServer { get; set; } = true;
 	[Property, Group( "Lobby" )] public int MinPlayersToStart { get; set; } = 2;
+	[Property, Group( "Championship" )] public int GamesPerCycle { get; set; } = 10;
 
 	[Property, Group( "Timing (Seconds)" )] public float VoteDuration { get; set; } = 18.0f;
-	[Property, Group( "Timing (Seconds)" )] public float GameBlockDuration { get; set; } = 300.0f; // 5 minutes per minigame
+	[Property, Group( "Timing (Seconds)" )] public float GameBlockDuration { get; set; } = 300.0f; // 5 minutes per game
 	[Property, Group( "Timing (Seconds)" )] public float RoundCountdownDuration { get; set; } = 3.5f;
-	[Property, Group( "Timing (Seconds)" )] public float RoundOverDuration { get; set; } = 4.5f;
-	[Property, Group( "Timing (Seconds)" )] public float GameOverDuration { get; set; } = 7.0f;
+	[Property, Group( "Timing (Seconds)" )] public float RoundOverDuration { get; set; } = 4.0f;
+	[Property, Group( "Timing (Seconds)" )] public float GameOverDuration { get; set; } = 6.5f;
 	[Property, Group( "Timing (Seconds)" )] public float TournamentOverDuration { get; set; } = 12.0f;
 
 	// ---- Synchronized Hub & Championship State ----
-	[Sync( SyncFlags.FromHost )] public HubPhase Phase { get; set; } = HubPhase.LobbyWaiting;
+	[Sync( SyncFlags.FromHost )] public HubPhase Phase { get; set; } = HubPhase.Waiting;
 	[Sync( SyncFlags.FromHost )] public MinigameId ActiveArenaGame { get; set; } = MinigameId.None;
 	[Sync( SyncFlags.FromHost )] public MinigameId ActiveGame { get; set; } = MinigameId.None;
+	[Sync( SyncFlags.FromHost )] public MapId ActiveMap { get; set; } = MapId.HubPlaza;
 	[Sync( SyncFlags.FromHost )] public int ArenaSeed { get; set; } = 1337;
 	[Sync( SyncFlags.FromHost )] public int ArenaRevision { get; set; }
 
@@ -46,11 +48,15 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	[Sync( SyncFlags.FromHost )] public int CurrentRoundNumber { get; set; }
 	[Sync( SyncFlags.FromHost )] public int PlayedGamesBitmask { get; set; }
 
-	// Up to 4 voting options offered before each game
+	// 4 Map+Game Voting Slots
 	[Sync( SyncFlags.FromHost )] public int VoteOption1 { get; set; }
 	[Sync( SyncFlags.FromHost )] public int VoteOption2 { get; set; }
 	[Sync( SyncFlags.FromHost )] public int VoteOption3 { get; set; }
 	[Sync( SyncFlags.FromHost )] public int VoteOption4 { get; set; }
+	[Sync( SyncFlags.FromHost )] public int VoteMap1 { get; set; }
+	[Sync( SyncFlags.FromHost )] public int VoteMap2 { get; set; }
+	[Sync( SyncFlags.FromHost )] public int VoteMap3 { get; set; }
+	[Sync( SyncFlags.FromHost )] public int VoteMap4 { get; set; }
 
 	// Live HUD & Minigame-Specific Synced Telemetry
 	[Sync( SyncFlags.FromHost )] public string LiveObjectiveText { get; set; } = string.Empty;
@@ -66,7 +72,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	[Sync( SyncFlags.FromHost )] public Vector3 ObjectivePosition { get; set; }
 
 	[Sync( SyncFlags.FromHost )] public TimeUntil BombTimer { get; set; }
-	[Sync( SyncFlags.FromHost )] public float CurrentFuseDuration { get; set; } = 16.0f;
+	[Sync( SyncFlags.FromHost )] public float CurrentFuseDuration { get; set; } = 13.0f;
 	[Sync( SyncFlags.FromHost )] public float LavaHeight { get; set; } = -35f;
 	[Sync( SyncFlags.FromHost )] public int TargetColorIndex { get; set; }
 	[Sync( SyncFlags.FromHost )] public bool PanicTilesDropped { get; set; }
@@ -74,7 +80,8 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	[Sync( SyncFlags.FromHost )] public int TrafficLightState { get; set; }
 	[Sync( SyncFlags.FromHost )] public TimeUntil TrafficLightTimer { get; set; }
 	[Sync( SyncFlags.FromHost )] public float SpinnerAngle { get; set; }
-	[Sync( SyncFlags.FromHost )] public float SpinnerSpeed { get; set; } = 60f;
+	[Sync( SyncFlags.FromHost )] public float SpinnerSpeed { get; set; } = 72f;
+	[Sync( SyncFlags.FromHost )] public ChaosModifier ActiveChaosModifier { get; set; } = ChaosModifier.None;
 
 	[Sync( SyncFlags.FromHost )] public int ReadyPlayerCount { get; set; }
 	[Sync( SyncFlags.FromHost )] public int AliveInRoundCount { get; set; }
@@ -82,19 +89,8 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	[Sync( SyncFlags.FromHost )] public int BotCount { get; set; }
 
 	private readonly Dictionary<MinigameId, IMinigameMode> _modes = new();
+	private readonly Dictionary<string, PlayerProfileData> _profiles = new();
 	private IMinigameMode _currentMode;
-
-	private static readonly Color[] Palette =
-	{
-		new( 0.24f, 0.72f, 0.98f, 1f ),
-		new( 0.26f, 0.86f, 0.54f, 1f ),
-		new( 0.98f, 0.78f, 0.18f, 1f ),
-		new( 0.72f, 0.44f, 0.98f, 1f ),
-		new( 0.98f, 0.42f, 0.66f, 1f ),
-		new( 0.18f, 0.90f, 0.86f, 1f ),
-		new( 0.98f, 0.54f, 0.22f, 1f ),
-		new( 0.64f, 0.92f, 0.26f, 1f )
-	};
 
 	private static readonly string[] BotNames =
 	{
@@ -128,6 +124,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	{
 		IMinigameMode[] all =
 		{
+			// Classic 10 Minigames
 			new BombTagMode(),
 			new FloorIsLavaMode(),
 			new ColorPanicMode(),
@@ -137,7 +134,16 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 			new CrownChaseMode(),
 			new SumoRingMode(),
 			new CoinRushMode(),
-			new SpinnerSweepMode()
+			new SpinnerSweepMode(),
+			// 8 New PvP, Weapon & Chaos Minigames
+			new SniperDuelMode(),
+			new SplatPaintMode(),
+			new ChaosEventMode(),
+			new ShrinkingLMSMode(),
+			new OneInTheChamberMode(),
+			new GunGameSprintMode(),
+			new LaserTagMode(),
+			new BumperArenaMode()
 		};
 
 		foreach ( var m in all )
@@ -168,9 +174,14 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 			return;
 
 		var arena = ArenaBuilder.Instance;
-		var spawn = arena.IsValid() ? arena.GetSpawnTransform( TotalPlayerCount ) : new Transform( new Vector3( 0, 0, 24 ), Rotation.Identity, 1f );
+		var spawn = arena.IsValid()
+			? arena.GetSpawnTransform( TotalPlayerCount )
+			: new Transform( new Vector3( 0, 0, 24 ), Rotation.Identity, 1f );
 
-		var playerGo = BuildPlayerObject( channel.DisplayName, isBot: false );
+		var profileKey = channel.SteamId != 0 ? channel.SteamId.ToString() : channel.DisplayName;
+		var profile = GetOrLoadProfile( profileKey );
+
+		var playerGo = BuildPlayerObject( channel.DisplayName, profileKey, profile, isBot: false );
 		playerGo.WorldTransform = spawn;
 		playerGo.NetworkSpawn( channel );
 
@@ -178,13 +189,13 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		if ( player.IsValid() )
 		{
 			player.WantsToPlay = true;
-			var inLobby = Phase == HubPhase.LobbyWaiting || Phase == HubPhase.GameVoting || Phase == HubPhase.TournamentOver;
+			var inLobby = Phase == HubPhase.Waiting || Phase == HubPhase.Voting || Phase == HubPhase.TournamentOver;
 			player.IsInRound = inLobby;
 			player.IsSpectating = !inLobby;
 			player.TeleportTo( spawn.Position, spawn.Rotation );
 		}
 
-		Log.Info( $"[SidetronGameHub] Player joined: {channel.DisplayName}" );
+		Log.Info( $"[SidetronGameHub] Player joined: {channel.DisplayName} (Lifetime Points: {profile.LifetimeGlobalPoints})" );
 	}
 
 	public void OnDisconnected( Connection channel )
@@ -192,10 +203,8 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		if ( !Networking.IsHost )
 			return;
 
-		if ( Phase == HubPhase.RoundPlaying && _currentMode is not null )
-		{
+		if ( Phase == HubPhase.Playing && _currentMode is not null )
 			_currentMode.OnPlayerDisconnected( this, GetAliveRoundPlayers() );
-		}
 	}
 
 	public void OnBecameHost( Connection previousHost )
@@ -219,26 +228,39 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		AliveInRoundCount = aliveInRound.Count;
 		BotCount = allPlayers.Count( p => p.IsBot );
 
+		// Tick lobby practice target respawns while in Hub Plaza
+		if ( ActiveMap == MapId.HubPlaza && ArenaBuilder.Instance.IsValid() )
+		{
+			foreach ( var tp in ArenaBuilder.Instance.TargetPlates )
+			{
+				if ( !tp.IsActive && tp.RespawnTimer <= 0f )
+				{
+					tp.IsActive = true;
+					BroadcastTargetPlate( tp.Index, true );
+				}
+			}
+		}
+
 		switch ( Phase )
 		{
-			case HubPhase.LobbyWaiting:
-				TickLobbyWaiting( allPlayers, readyPlayers );
+			case HubPhase.Waiting:
+				TickWaiting( allPlayers, readyPlayers );
 				break;
 
-			case HubPhase.GameVoting:
-				TickGameVoting( allPlayers, readyPlayers );
+			case HubPhase.Voting:
+				TickVoting( allPlayers, readyPlayers );
 				break;
 
-			case HubPhase.RoundCountdown:
-				TickRoundCountdown( readyPlayers );
+			case HubPhase.Intro:
+				TickIntro( readyPlayers );
 				break;
 
-			case HubPhase.RoundPlaying:
-				TickRoundPlaying( aliveInRound );
+			case HubPhase.Playing:
+				TickPlaying( aliveInRound );
 				break;
 
-			case HubPhase.RoundOver:
-				TickRoundOver( allPlayers, readyPlayers );
+			case HubPhase.RoundEnd:
+				TickRoundEnd( allPlayers, readyPlayers );
 				break;
 
 			case HubPhase.GameOver:
@@ -252,130 +274,132 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	}
 
 	// =========================================================================
-	// HUB PHASE STATE MACHINE
+	// CLEAN STATE MACHINE (Waiting -> Voting -> Intro -> Playing -> RoundEnd)
 	// =========================================================================
 
-	private void TickLobbyWaiting( List<HubPlayer> all, List<HubPlayer> ready )
+	private void TickWaiting( List<HubPlayer> all, List<HubPlayer> ready )
 	{
-		if ( ActiveArenaGame != MinigameId.None )
-			SwitchArena( MinigameId.None );
+		if ( ActiveMap != MapId.HubPlaza || ActiveArenaGame != MinigameId.None )
+			SwitchArena( MinigameId.None, MapId.HubPlaza );
 
-		// In Lobby Plaza, players who want to play can freely run around; spectators watch
 		foreach ( var p in all )
 		{
-			p.HasBomb = false;
-			p.HasCrown = false;
-			p.SpeedMultiplier = 1.0f;
+			ResetPlayerRoundEquipment( p );
 			p.IsSpectating = !p.WantsToPlay;
 			p.IsInRound = p.WantsToPlay;
 		}
 
 		if ( ready.Count >= MinPlayersToStart )
-		{
-			BeginGameVoting( all );
-		}
+			BeginVoting( all );
 	}
 
-	private void BeginGameVoting( List<HubPlayer> all )
+	private void BeginVoting( List<HubPlayer> all )
 	{
-		SwitchArena( MinigameId.None );
+		SwitchArena( MinigameId.None, MapId.HubPlaza );
 		ActiveGame = MinigameId.None;
+		ActiveChaosModifier = ChaosModifier.None;
 		_currentMode = null;
-		Phase = HubPhase.GameVoting;
+		Phase = HubPhase.Voting;
 		PhaseTimer = VoteDuration;
-		LiveObjectiveText = "STIMME FÜR DAS NÄCHSTE MINIGAME AB!";
-		LiveSubText = $"Spiel {GamesCompletedInCycle + 1} von {MinigameCatalog.All.Count} · Klicke auf dein Lieblingsspiel!";
+
+		LiveObjectiveText = "WÄHLE DAS NÄCHSTE SPIEL + MAP!";
+		LiveSubText = "Betritt ein leuchtendes Voting-Feld oder klicke im Menü!";
 
 		foreach ( var p in all )
 		{
-			p.VotedGame = MinigameId.None;
-			p.HasBomb = false;
-			p.HasCrown = false;
-			p.HasFinishedRace = false;
-			p.SpeedMultiplier = 1.0f;
+			ResetPlayerRoundEquipment( p );
+			p.VotedSlot = -1;
 			p.IsSpectating = !p.WantsToPlay;
 			p.IsInRound = p.WantsToPlay;
 		}
 
 		RespawnPlayers( all.Where( p => p.WantsToPlay ).ToList() );
 		PopulateVoteOptions();
-		SetBanner( "ABSTIMMUNG GESTARTET — WÄHLE DAS NÄCHSTE SPIEL!", 2.6f );
+		SetBanner( "ABSTIMMUNG: WÄHLE MINIGAME + MAP!", 2.5f );
 	}
 
 	private void PopulateVoteOptions()
 	{
 		var unplayed = MinigameCatalog.All
 			.Where( m => !IsGamePlayed( m.Id ) )
-			.Select( m => (int)m.Id )
 			.OrderBy( _ => Random.Shared.Int( 0, 10000 ) )
 			.Take( 4 )
 			.ToList();
 
-		VoteOption1 = unplayed.Count > 0 ? unplayed[0] : 0;
-		VoteOption2 = unplayed.Count > 1 ? unplayed[1] : 0;
-		VoteOption3 = unplayed.Count > 2 ? unplayed[2] : 0;
-		VoteOption4 = unplayed.Count > 3 ? unplayed[3] : 0;
+		if ( unplayed.Count == 0 )
+		{
+			PlayedGamesBitmask = 0;
+			unplayed = MinigameCatalog.All.OrderBy( _ => Random.Shared.Int( 0, 10000 ) ).Take( 4 ).ToList();
+		}
+
+		VoteOption1 = unplayed.Count > 0 ? (int)unplayed[0].Id : 0;
+		VoteOption2 = unplayed.Count > 1 ? (int)unplayed[1].Id : 0;
+		VoteOption3 = unplayed.Count > 2 ? (int)unplayed[2].Id : 0;
+		VoteOption4 = unplayed.Count > 3 ? (int)unplayed[3].Id : 0;
+
+		VoteMap1 = unplayed.Count > 0 ? (int)MinigameCatalog.PickMapForGame( unplayed[0].Id ) : 0;
+		VoteMap2 = unplayed.Count > 1 ? (int)MinigameCatalog.PickMapForGame( unplayed[1].Id ) : 0;
+		VoteMap3 = unplayed.Count > 2 ? (int)MinigameCatalog.PickMapForGame( unplayed[2].Id ) : 0;
+		VoteMap4 = unplayed.Count > 3 ? (int)MinigameCatalog.PickMapForGame( unplayed[3].Id ) : 0;
 	}
 
-	private void TickGameVoting( List<HubPlayer> all, List<HubPlayer> ready )
+	private void TickVoting( List<HubPlayer> all, List<HubPlayer> ready )
 	{
 		if ( ready.Count < MinPlayersToStart )
 		{
-			Phase = HubPhase.LobbyWaiting;
+			Phase = HubPhase.Waiting;
 			return;
 		}
 
-		// Sync live spectate toggle while in lobby
 		foreach ( var p in all )
 			p.IsSpectating = !p.WantsToPlay;
 
-		// If only 1 unplayed game remains or all human players voted, speed up finish
 		var options = GetVoteOptions();
 		if ( options.Count == 1 && PhaseTimer.Relative > 4.0f )
 			PhaseTimer = 4.0f;
 
 		var humans = all.Where( p => !p.IsBot ).ToList();
-		if ( humans.Count > 0 && humans.All( h => h.VotedGame != MinigameId.None ) && PhaseTimer.Relative > 3.0f )
-		{
+		if ( humans.Count > 0 && humans.All( h => h.VotedSlot >= 0 ) && PhaseTimer.Relative > 3.0f )
 			PhaseTimer = 3.0f;
-		}
 
 		if ( PhaseTimer <= 0f )
 		{
-			var winner = ResolveVotedGame( all, options );
-			StartMinigameBlock( winner, all );
+			var chosen = ResolveVotedOption( all, options );
+			StartMinigameBlock( chosen.Game, chosen.Map, all );
 		}
 	}
 
-	private MinigameId ResolveVotedGame( List<HubPlayer> all, List<MinigameId> options )
+	private (MinigameId Game, MapId Map) ResolveVotedOption( List<HubPlayer> all, List<(MinigameId Game, MapId Map)> options )
 	{
 		if ( options.Count == 0 )
-			return MinigameId.BombTag;
+			return (MinigameId.BombTag, MapId.NeonColosseum);
 
-		var tally = options.ToDictionary( id => id, _ => 0 );
+		var counts = new int[options.Count];
 		foreach ( var p in all )
 		{
-			if ( tally.ContainsKey( p.VotedGame ) )
-				tally[p.VotedGame]++;
+			if ( p.VotedSlot >= 0 && p.VotedSlot < counts.Length )
+				counts[p.VotedSlot]++;
 		}
 
-		var maxVotes = tally.Values.Max();
-		var top = tally.Where( kv => kv.Value == maxVotes ).Select( kv => kv.Key ).ToList();
-		return Random.Shared.FromList( top );
+		var maxVotes = counts.Max();
+		var winningSlots = Enumerable.Range( 0, counts.Length ).Where( i => counts[i] == maxVotes ).ToList();
+		var pickedSlot = Random.Shared.FromList( winningSlots );
+		return options[pickedSlot];
 	}
 
-	private void StartMinigameBlock( MinigameId game, List<HubPlayer> all )
+	private void StartMinigameBlock( MinigameId game, MapId map, List<HubPlayer> all )
 	{
 		ActiveGame = game;
+		ActiveMap = map;
 		CurrentRoundNumber = 0;
-		GameBlockTimer = GameBlockDuration; // 5 minutes!
+		GameBlockTimer = GameBlockDuration;
 		_modes.TryGetValue( game, out _currentMode );
 
 		foreach ( var p in all )
 		{
 			p.CurrentGamePoints = 0;
 			p.RoundPoints = 0;
-			p.VotedGame = MinigameId.None;
+			p.VotedSlot = -1;
 		}
 
 		StartNextRoundInBlock( all );
@@ -384,9 +408,10 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	private void StartNextRoundInBlock( List<HubPlayer> all )
 	{
 		CurrentRoundNumber++;
-		SwitchArena( ActiveGame );
+		ActiveChaosModifier = ChaosModifier.None;
+		SwitchArena( ActiveGame, ActiveMap );
 
-		Phase = HubPhase.RoundCountdown;
+		Phase = HubPhase.Intro;
 		PhaseTimer = RoundCountdownDuration;
 		RoundWinnerName = string.Empty;
 		ObjectiveHolderId = Guid.Empty;
@@ -396,11 +421,9 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		var ready = all.Where( p => p.WantsToPlay ).ToList();
 		foreach ( var p in all )
 		{
+			ResetPlayerRoundEquipment( p );
 			p.RoundPoints = 0;
-			p.HasBomb = false;
-			p.HasCrown = false;
-			p.HasFinishedRace = false;
-			p.SpeedMultiplier = 1.0f;
+			p.Eliminations = 0;
 			p.IsInRound = p.WantsToPlay;
 			p.IsSpectating = !p.WantsToPlay;
 		}
@@ -409,28 +432,28 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 
 		var info = MinigameCatalog.Get( ActiveGame );
 		LiveObjectiveText = $"{info.Title.ToUpperInvariant()} — RUNDE {CurrentRoundNumber}";
-		LiveSubText = info.Tip;
-		SetBanner( $"{info.Title.ToUpperInvariant()} · RUNDE {CurrentRoundNumber}", 2.5f );
+		LiveSubText = info.RuleLine;
+		SetBanner( $"{info.Title.ToUpperInvariant()} · RUNDE {CurrentRoundNumber}", 2.2f );
 	}
 
-	private void TickRoundCountdown( List<HubPlayer> ready )
+	private void TickIntro( List<HubPlayer> ready )
 	{
 		if ( ready.Count < MinPlayersToStart )
 		{
-			Phase = HubPhase.LobbyWaiting;
-			SwitchArena( MinigameId.None );
+			Phase = HubPhase.Waiting;
+			SwitchArena( MinigameId.None, MapId.HubPlaza );
 			return;
 		}
 
 		if ( PhaseTimer <= 0f )
 		{
-			Phase = HubPhase.RoundPlaying;
+			Phase = HubPhase.Playing;
 			var activePlayers = GetAliveRoundPlayers();
 			_currentMode?.OnRoundStart( this, activePlayers );
 		}
 	}
 
-	private void TickRoundPlaying( List<HubPlayer> aliveInRound )
+	private void TickPlaying( List<HubPlayer> aliveInRound )
 	{
 		if ( _currentMode is null )
 		{
@@ -443,19 +466,17 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 
 	public void FinishRound( HubPlayer winner, int winBonus )
 	{
-		if ( Phase != HubPhase.RoundPlaying )
+		if ( Phase != HubPhase.Playing )
 			return;
 
+		ActiveChaosModifier = ChaosModifier.None;
+
 		foreach ( var p in GetAllPlayers() )
-		{
-			p.HasBomb = false;
-			p.HasCrown = false;
-			p.SpeedMultiplier = 1.0f;
-		}
+			ResetPlayerRoundEquipment( p );
 
 		ObjectiveHolderId = Guid.Empty;
 		ObjectiveHolderName = string.Empty;
-		Phase = HubPhase.RoundOver;
+		Phase = HubPhase.RoundEnd;
 		PhaseTimer = RoundOverDuration;
 
 		if ( winner.IsValid() )
@@ -472,35 +493,32 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 			RoundWinnerName = "Unentschieden";
 			SetBanner( "UNENTSCHIEDEN!", RoundOverDuration );
 		}
+
+		SaveAllHumanProfiles();
 	}
 
-	private void TickRoundOver( List<HubPlayer> all, List<HubPlayer> ready )
+	private void TickRoundEnd( List<HubPlayer> all, List<HubPlayer> ready )
 	{
 		if ( PhaseTimer > 0f )
 			return;
 
 		if ( ready.Count < MinPlayersToStart )
 		{
-			Phase = HubPhase.LobbyWaiting;
-			SwitchArena( MinigameId.None );
+			Phase = HubPhase.Waiting;
+			SwitchArena( MinigameId.None, MapId.HubPlaza );
 			return;
 		}
 
-		// Has the 5-minute game block expired? Move to GameOver podium -> Next Vote!
 		if ( GameBlockTimer <= 0f )
-		{
 			ConcludeCurrentGameBlock( all );
-		}
 		else
-		{
 			StartNextRoundInBlock( all );
-		}
 	}
 
 	private void ConcludeCurrentGameBlock( List<HubPlayer> all )
 	{
 		MarkGamePlayed( ActiveGame );
-		GamesCompletedInCycle = CountPlayedGames();
+		GamesCompletedInCycle++;
 
 		var gameChamp = all.OrderByDescending( p => p.CurrentGamePoints ).ThenByDescending( p => p.GlobalPoints ).FirstOrDefault();
 		if ( gameChamp.IsValid() && gameChamp.CurrentGamePoints > 0 )
@@ -513,6 +531,8 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		{
 			GameChampionName = gameChamp.IsValid() ? gameChamp.PlayerName : "Niemand";
 		}
+
+		SaveAllHumanProfiles();
 
 		Phase = HubPhase.GameOver;
 		PhaseTimer = GameOverDuration;
@@ -528,34 +548,33 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		if ( PhaseTimer > 0f )
 			return;
 
-		// All 10 games completed? Grand Championship Finale!
-		if ( GamesCompletedInCycle >= MinigameCatalog.All.Count )
+		if ( GamesCompletedInCycle >= GamesPerCycle )
 		{
 			ConcludeTournamentCycle( all );
 			return;
 		}
 
 		if ( ready.Count >= MinPlayersToStart )
-		{
-			BeginGameVoting( all );
-		}
+			BeginVoting( all );
 		else
 		{
-			Phase = HubPhase.LobbyWaiting;
-			SwitchArena( MinigameId.None );
+			Phase = HubPhase.Waiting;
+			SwitchArena( MinigameId.None, MapId.HubPlaza );
 		}
 	}
 
 	private void ConcludeTournamentCycle( List<HubPlayer> all )
 	{
-		SwitchArena( MinigameId.None );
+		SwitchArena( MinigameId.None, MapId.HubPlaza );
 		ActiveGame = MinigameId.None;
+		ActiveChaosModifier = ChaosModifier.None;
 		_currentMode = null;
 
 		var grandChamp = all.OrderByDescending( p => p.GlobalPoints ).ThenByDescending( p => p.GameWins ).FirstOrDefault();
 		if ( grandChamp.IsValid() )
 		{
 			grandChamp.TournamentWins++;
+			AwardPoints( grandChamp, 500 );
 			TournamentChampionName = grandChamp.PlayerName;
 		}
 		else
@@ -563,10 +582,12 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 			TournamentChampionName = "Sidetron Champion";
 		}
 
+		SaveAllHumanProfiles();
+
 		Phase = HubPhase.TournamentOver;
 		PhaseTimer = TournamentOverDuration;
 		RespawnPlayers( all );
-		SetBanner( $"MEISTERSCHAFT #{TournamentNumber} SIEGER: {TournamentChampionName}!", TournamentOverDuration );
+		SetBanner( $"MEISTERSCHAFT #{TournamentNumber} SIEGER: {TournamentChampionName} (+500)!", TournamentOverDuration );
 		BroadcastConfetti( new Vector3( 0, 0, 150 ), 42 );
 		BroadcastConfetti( new Vector3( -200, 120, 140 ), 30 );
 		BroadcastConfetti( new Vector3( 200, -120, 140 ), 30 );
@@ -577,28 +598,54 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		if ( PhaseTimer > 0f )
 			return;
 
-		// Start a brand-new 10-game championship cycle!
 		TournamentNumber++;
 		PlayedGamesBitmask = 0;
 		GamesCompletedInCycle = 0;
 
 		foreach ( var p in all )
 		{
-			p.GlobalPoints = 0;
+			p.GlobalPoints = 0; // Reset session points for fresh season (LifetimePoints stays persisted!)
 			p.CurrentGamePoints = 0;
 			p.RoundPoints = 0;
 		}
 
 		var ready = all.Where( p => p.WantsToPlay ).ToList();
 		if ( ready.Count >= MinPlayersToStart )
-			BeginGameVoting( all );
+			BeginVoting( all );
 		else
-			Phase = HubPhase.LobbyWaiting;
+			Phase = HubPhase.Waiting;
 	}
 
 	// =========================================================================
-	// GAMEPLAY HELPERS
+	// PROFILES, POINTS & COSMETICS HELPERS
 	// =========================================================================
+
+	private PlayerProfileData GetOrLoadProfile( string key )
+	{
+		if ( _profiles.TryGetValue( key, out var cached ) )
+			return cached;
+
+		var loaded = ProfileStorage.Load( key );
+		_profiles[key] = loaded;
+		return loaded;
+	}
+
+	private void SaveAllHumanProfiles()
+	{
+		foreach ( var p in GetAllPlayers() )
+		{
+			if ( p.IsBot || string.IsNullOrEmpty( p.ProfileKey ) )
+				continue;
+
+			var prof = GetOrLoadProfile( p.ProfileKey );
+			prof.LifetimeGlobalPoints = Math.Max( prof.LifetimeGlobalPoints, p.LifetimePoints );
+			prof.TotalWins = Math.Max( prof.TotalWins, p.GameWins + p.RoundWins );
+			prof.EquippedSkinId = p.EquippedSkinId;
+			prof.EquippedHatId = p.EquippedHatId;
+			prof.EquippedTrailId = p.EquippedTrailId;
+			ProfileStorage.Save( p.ProfileKey, prof );
+		}
+	}
 
 	public void AwardPoints( HubPlayer player, int amount )
 	{
@@ -608,6 +655,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		player.RoundPoints += amount;
 		player.CurrentGamePoints += amount;
 		player.GlobalPoints += amount;
+		player.LifetimePoints += amount;
 	}
 
 	public void EliminatePlayer( HubPlayer player, string reasonBanner )
@@ -617,14 +665,24 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 
 		player.IsInRound = false;
 		player.IsSpectating = true;
-		player.HasBomb = false;
-		player.HasCrown = false;
-		player.SpeedMultiplier = 1.0f;
-
+		ResetPlayerRoundEquipment( player );
 		BroadcastUiSfx( HubAudioManager.SfxEliminate );
 
 		if ( !string.IsNullOrEmpty( reasonBanner ) )
 			SetBanner( reasonBanner, 2.0f );
+	}
+
+	private static void ResetPlayerRoundEquipment( HubPlayer p )
+	{
+		p.EquippedWeapon = WeaponId.None;
+		p.Health = 100;
+		p.Ammo = 1;
+		p.GunGameTier = 0;
+		p.HasBomb = false;
+		p.HasCrown = false;
+		p.HasFinishedRace = false;
+		p.SpeedMultiplier = 1.0f;
+		p.GravityMultiplier = 1.0f;
 	}
 
 	public void SetBanner( string text, float duration )
@@ -633,14 +691,13 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		BannerTimer = duration;
 	}
 
-	private void SwitchArena( MinigameId game )
+	private void SwitchArena( MinigameId game, MapId map )
 	{
 		ActiveArenaGame = game;
+		ActiveMap = map;
 		ArenaSeed = Random.Shared.Int( 1000, 999999 );
 		ArenaRevision++;
-
-		// Immediately rebuild on host so spawn points are ready on the same tick
-		ArenaBuilder.Instance?.RebuildArena( ActiveArenaGame, ArenaSeed, ArenaRevision );
+		ArenaBuilder.Instance?.RebuildArena( ActiveArenaGame, ActiveMap, ArenaSeed, ArenaRevision );
 	}
 
 	private void RespawnPlayers( List<HubPlayer> players )
@@ -668,30 +725,19 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		PlayedGamesBitmask |= (1 << (int)id);
 	}
 
-	private int CountPlayedGames()
+	public List<(MinigameId Game, MapId Map)> GetVoteOptions()
 	{
-		var count = 0;
-		foreach ( var info in MinigameCatalog.All )
-		{
-			if ( IsGamePlayed( info.Id ) )
-				count++;
-		}
-		return count;
-	}
-
-	public List<MinigameId> GetVoteOptions()
-	{
-		var list = new List<MinigameId>( 4 );
-		if ( VoteOption1 > 0 ) list.Add( (MinigameId)VoteOption1 );
-		if ( VoteOption2 > 0 ) list.Add( (MinigameId)VoteOption2 );
-		if ( VoteOption3 > 0 ) list.Add( (MinigameId)VoteOption3 );
-		if ( VoteOption4 > 0 ) list.Add( (MinigameId)VoteOption4 );
+		var list = new List<(MinigameId, MapId)>( 4 );
+		if ( VoteOption1 > 0 ) list.Add( ((MinigameId)VoteOption1, (MapId)VoteMap1) );
+		if ( VoteOption2 > 0 ) list.Add( ((MinigameId)VoteOption2, (MapId)VoteMap2) );
+		if ( VoteOption3 > 0 ) list.Add( ((MinigameId)VoteOption3, (MapId)VoteMap3) );
+		if ( VoteOption4 > 0 ) list.Add( ((MinigameId)VoteOption4, (MapId)VoteMap4) );
 		return list;
 	}
 
-	public int GetVotesForGame( MinigameId id )
+	public int GetVotesForSlot( int slot )
 	{
-		return GetAllPlayers().Count( p => p.VotedGame == id );
+		return GetAllPlayers().Count( p => p.VotedSlot == slot );
 	}
 
 	public List<HubPlayer> GetAllPlayers()
@@ -699,7 +745,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		return Scene.GetAllComponents<HubPlayer>()
 			.Where( p => p.IsValid() )
 			.OrderByDescending( p => p.GlobalPoints )
-			.ThenByDescending( p => p.GameWins )
+			.ThenByDescending( p => p.LifetimePoints )
 			.ThenBy( p => p.PlayerName )
 			.ToList();
 	}
@@ -711,9 +757,11 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 			.ToList();
 	}
 
-	private GameObject BuildPlayerObject( string displayName, bool isBot )
+	private GameObject BuildPlayerObject( string displayName, string profileKey, PlayerProfileData profile, bool isBot )
 	{
-		var color = Palette[_nextColorIndex % Palette.Length];
+		var skin = isBot
+			? CosmeticsCatalog.Skins[_nextColorIndex % CosmeticsCatalog.Skins.Count]
+			: CosmeticsCatalog.GetSkin( profile?.EquippedSkinId );
 		_nextColorIndex++;
 
 		var root = new GameObject( true, isBot ? $"Bot - {displayName}" : $"Player - {displayName}" );
@@ -730,8 +778,13 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 
 		var player = root.AddComponent<HubPlayer>();
 		player.PlayerName = displayName;
+		player.ProfileKey = profileKey;
 		player.IsBot = isBot;
-		player.PlayerColor = color;
+		player.PlayerColor = skin.PrimaryColor;
+		player.EquippedSkinId = skin.Id;
+		player.EquippedHatId = isBot ? CosmeticsCatalog.Hats[Random.Shared.Int( 0, 4 )].Id : (profile?.EquippedHatId ?? "hat_none");
+		player.EquippedTrailId = isBot ? "trail_none" : (profile?.EquippedTrailId ?? "trail_none");
+		player.LifetimePoints = profile?.LifetimeGlobalPoints ?? 0;
 		player.WantsToPlay = true;
 
 		if ( isBot )
@@ -742,11 +795,11 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		bodyGo.SetParent( root, false );
 		var skinned = bodyGo.AddComponent<SkinnedModelRenderer>();
 		skinned.Model = Model.Load( "models/citizen/citizen.vmdl" );
-		skinned.Tint = color;
+		skinned.Tint = skin.PrimaryColor;
 		var anim = bodyGo.AddComponent<CitizenAnimationHelper>();
 		anim.Target = skinned;
 
-		// Overhead Bomb visual (Bomb Tag)
+		// Overhead Bomb visual
 		var bombGo = new GameObject( false, "BombVisual" );
 		bombGo.SetParent( root, false );
 		bombGo.LocalPosition = new Vector3( 0, 0, 96 );
@@ -760,7 +813,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		bombLight.Radius = 260f;
 		bombLight.Shadows = false;
 
-		// Overhead Crown visual (Crown Chase)
+		// Overhead Crown visual
 		var crownGo = new GameObject( false, "CrownVisual" );
 		crownGo.SetParent( root, false );
 		crownGo.LocalPosition = new Vector3( 0, 0, 88 );
@@ -777,10 +830,10 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		// 3D Overhead Nameplate
 		var uiGo = new GameObject( true, "OverheadUI" );
 		uiGo.SetParent( root, false );
-		uiGo.LocalPosition = new Vector3( 0, 0, 84 );
+		uiGo.LocalPosition = new Vector3( 0, 0, 86 );
 		var wp = uiGo.AddComponent<WorldPanel>();
 		wp.Billboard = TextRenderer.BillboardMode.Always;
-		wp.PanelSize = new Vector2( 380f, 110f );
+		wp.PanelSize = new Vector2( 380f, 115f );
 		wp.RenderScale = 0.22f;
 		wp.Lighting = false;
 		uiGo.AddComponent<PlayerOverheadPanel>();
@@ -793,20 +846,79 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	// =========================================================================
 
 	[Rpc.Host]
-	public void RequestVote( Guid playerId, int gameId )
+	public void RequestVoteSlot( Guid playerId, int slotIndex )
 	{
-		if ( !Networking.IsHost || Phase != HubPhase.GameVoting )
+		if ( !Networking.IsHost || Phase != HubPhase.Voting )
 			return;
 
-		var target = (MinigameId)gameId;
-		if ( !GetVoteOptions().Contains( target ) )
+		var options = GetVoteOptions();
+		if ( slotIndex < 0 || slotIndex >= options.Count )
 			return;
 
 		var player = GetAllPlayers().FirstOrDefault( p => p.GameObject.Id == playerId );
 		if ( !player.IsValid() )
 			return;
 
-		player.VotedGame = target;
+		player.VotedSlot = slotIndex;
+	}
+
+	[Rpc.Host]
+	public void RequestEquipCosmetic( Guid playerId, string cosmeticId )
+	{
+		if ( !Networking.IsHost )
+			return;
+
+		var item = CosmeticsCatalog.Find( cosmeticId );
+		if ( item is null )
+			return;
+
+		var player = GetAllPlayers().FirstOrDefault( p => p.GameObject.Id == playerId );
+		if ( !player.IsValid() )
+			return;
+
+		// Verify player has reached the Lifetime Global Points threshold!
+		if ( player.LifetimePoints < item.UnlockPoints )
+			return;
+
+		switch ( item.Slot )
+		{
+			case CosmeticSlot.Skin:
+				player.EquippedSkinId = item.Id;
+				player.PlayerColor = item.PrimaryColor;
+				break;
+			case CosmeticSlot.Hat:
+				player.EquippedHatId = item.Id;
+				break;
+			case CosmeticSlot.Trail:
+				player.EquippedTrailId = item.Id;
+				break;
+		}
+
+		SaveAllHumanProfiles();
+		BroadcastWorldSfx( HubAudioManager.SfxUnlockItem, player.WorldPosition );
+		BroadcastPickupSparkle( player.WorldPosition + Vector3.Up * 64f, item.PrimaryColor, 14 );
+	}
+
+	[Rpc.Host]
+	public void RequestLobbyPracticeShot( Guid playerId, Vector3 aimDir )
+	{
+		if ( !Networking.IsHost || ActiveMap != MapId.HubPlaza )
+			return;
+
+		var player = GetAllPlayers().FirstOrDefault( p => p.GameObject.Id == playerId );
+		if ( !player.IsValid() )
+			return;
+
+		var spec = WeaponCatalog.Get( WeaponId.LaserRifle );
+		var hit = PvpCombatHelper.FireWeaponRay( this, player, aimDir, spec, new List<HubPlayer>(), player.PlayerColor );
+		if ( hit.HitTarget is not null )
+		{
+			hit.HitTarget.IsActive = false;
+			hit.HitTarget.RespawnTimer = 3.0f;
+			BroadcastTargetPlate( hit.HitTarget.Index, false );
+			BroadcastWorldSfx( HubAudioManager.SfxCoin, hit.EndPos, 1.2f );
+			BroadcastPickupSparkle( hit.EndPos, Color.Yellow, 10 );
+		}
 	}
 
 	[Rpc.Host]
@@ -821,15 +933,13 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 
 		player.WantsToPlay = wantsToPlay;
 
-		// If toggling to Spectate mid-round, immediately move to spectator mode
 		if ( !wantsToPlay && player.IsInRound )
 		{
 			player.IsInRound = false;
 			player.IsSpectating = true;
-			player.HasBomb = false;
-			player.HasCrown = false;
+			ResetPlayerRoundEquipment( player );
 		}
-		else if ( wantsToPlay && (Phase == HubPhase.LobbyWaiting || Phase == HubPhase.GameVoting) )
+		else if ( wantsToPlay && (Phase == HubPhase.Waiting || Phase == HubPhase.Voting) )
 		{
 			player.IsSpectating = false;
 			player.IsInRound = true;
@@ -842,7 +952,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	[Rpc.Host]
 	public void RequestPlayerAction( Guid actorId, Vector3 aimDir )
 	{
-		if ( !Networking.IsHost || Phase != HubPhase.RoundPlaying || _currentMode is null )
+		if ( !Networking.IsHost || Phase != HubPhase.Playing || _currentMode is null )
 			return;
 
 		var active = GetAliveRoundPlayers();
@@ -866,14 +976,14 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 
 		var arena = ArenaBuilder.Instance;
 		var spawn = arena.IsValid() ? arena.GetSpawnTransform( TotalPlayerCount ) : new Transform( new Vector3( 0, 0, 24 ), Rotation.Identity, 1f );
-		var botGo = BuildPlayerObject( name, isBot: true );
+		var botGo = BuildPlayerObject( name, $"bot_{_nextBotNumber}", null, isBot: true );
 		botGo.WorldTransform = spawn;
 		botGo.NetworkSpawn();
 
 		var bot = botGo.Components.Get<HubPlayer>();
 		if ( bot.IsValid() )
 		{
-			var inLobby = Phase == HubPhase.LobbyWaiting || Phase == HubPhase.GameVoting || Phase == HubPhase.TournamentOver;
+			var inLobby = Phase == HubPhase.Waiting || Phase == HubPhase.Voting || Phase == HubPhase.TournamentOver;
 			bot.WantsToPlay = true;
 			bot.IsInRound = inLobby;
 			bot.IsSpectating = !inLobby;
@@ -899,13 +1009,9 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 
 		var all = GetAllPlayers();
 		if ( ActiveGame != MinigameId.None )
-		{
 			ConcludeCurrentGameBlock( all );
-		}
 		else if ( all.Count( p => p.WantsToPlay ) >= MinPlayersToStart )
-		{
-			BeginGameVoting( all );
-		}
+			BeginVoting( all );
 	}
 
 	[Rpc.Host]
@@ -918,10 +1024,11 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		if ( !_modes.ContainsKey( target ) )
 			return;
 
-		StartMinigameBlock( target, GetAllPlayers() );
+		var map = MinigameCatalog.PickMapForGame( target );
+		StartMinigameBlock( target, map, GetAllPlayers() );
 	}
 
-	// ---- Broadcast Sync RPCs for Arena Visuals & FX ----
+	// ---- Broadcast Sync RPCs for Arena, Weapons, Audio & VFX ----
 
 	[Rpc.Broadcast]
 	public void BroadcastTileState( int tileIndex, bool active, bool crumbling )
@@ -930,9 +1037,33 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	}
 
 	[Rpc.Broadcast]
+	public void BroadcastTilePaint( int tileIndex, Color color, Guid ownerId )
+	{
+		ArenaBuilder.Instance?.ApplyTilePaint( tileIndex, color, ownerId );
+	}
+
+	[Rpc.Broadcast]
 	public void BroadcastCoinSlot( int slotIndex, bool available )
 	{
 		ArenaBuilder.Instance?.SetCoinSlotAvailable( slotIndex, available );
+	}
+
+	[Rpc.Broadcast]
+	public void BroadcastTargetPlate( int index, bool active )
+	{
+		ArenaBuilder.Instance?.SetTargetPlateActive( index, active );
+	}
+
+	[Rpc.Broadcast( NetFlags.Unreliable )]
+	public void BroadcastWeaponBeam( Vector3 start, Vector3 end, Color color, float thickness = 0.12f )
+	{
+		var go = new GameObject( true, "WeaponBeamFX" );
+		go.NetworkMode = NetworkMode.Never;
+		var beam = go.AddComponent<BeamTracerFx>();
+		beam.StartPos = start;
+		beam.EndPos = end;
+		beam.BeamColor = color;
+		beam.Thickness = thickness;
 	}
 
 	[Rpc.Broadcast]
@@ -989,6 +1120,6 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	[ConCmd( "hub_nextgame", Help = "Beendet das aktuelle Spiel und startet das nächste Voting (Host)." )]
 	public static void ConCmdNextGame() => Instance?.RequestSkipToNextVote();
 
-	[ConCmd( "hub_play", Help = "Startet direkt eines der 10 Minigames (1-10, Host)." )]
+	[ConCmd( "hub_play", Help = "Startet direkt eines der 18 Minigames (1-18, Host)." )]
 	public static void ConCmdPlay( int gameId ) => Instance?.RequestForceGame( gameId );
 }

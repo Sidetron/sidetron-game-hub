@@ -231,7 +231,7 @@ public sealed class SumoRingMode : IMinigameMode
 	public void OnRoundStart( GameHubManager gm, List<HubPlayer> activePlayers )
 	{
 		_lastAttacker.Clear();
-		gm.RoundTimer = 60f;
+		gm.RoundTimer = 38f;
 		gm.LiveObjectiveText = "SUMO RING — STOSS ALLE VON DER PLATTFORM!";
 		gm.LiveSubText = "Linksklick = Power-Schubser · Shift = Dash!";
 	}
@@ -405,9 +405,9 @@ public sealed class SpinnerSweepMode : IMinigameMode
 	{
 		_hitCooldowns.Clear();
 		_pointTick = 0f;
-		gm.RoundTimer = 65f;
+		gm.RoundTimer = 42f;
 		gm.SpinnerAngle = 0f;
-		gm.SpinnerSpeed = 62f; // degrees per second, ramps up!
+		gm.SpinnerSpeed = 72f; // degrees per second, ramps up quickly!
 		gm.LiveObjectiveText = "LASER-KARUSSELL — SPRING ÜBER DEN BALKEN!";
 		gm.LiveSubText = "Wird immer schneller — nicht heruntergestoßen werden!";
 	}

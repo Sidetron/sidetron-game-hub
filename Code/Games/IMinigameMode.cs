@@ -1,8 +1,8 @@
 namespace SidetronGameHub;
 
 /// <summary>
-/// Common contract implemented by each of the 10 playable party minigames in Sidetron Game Hub.
-/// Runs authoritatively on the host during HubPhase.RoundPlaying.
+/// Common contract implemented by each of the 18 playable party minigames in Sidetron Game Hub.
+/// Runs authoritatively on the host during HubPhase.Playing.
 /// </summary>
 public interface IMinigameMode
 {

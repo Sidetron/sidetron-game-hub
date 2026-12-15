@@ -31,6 +31,11 @@ public sealed class HubAudioManager : Component
 	public const string SfxVoteClick = "sounds/sfx/vote_click.sound";
 	public const string SfxGreenLight = "sounds/sfx/green_light.sound";
 	public const string SfxRedLight = "sounds/sfx/red_light.sound";
+	public const string SfxSniperShot = "sounds/sfx/sniper_shot.sound";
+	public const string SfxLaserShot = "sounds/sfx/laser_shot.sound";
+	public const string SfxPaintSplat = "sounds/sfx/paint_splat.sound";
+	public const string SfxHammerBonk = "sounds/sfx/hammer_bonk.sound";
+	public const string SfxUnlockItem = "sounds/sfx/unlock_item.sound";
 
 	[Property, Range( 0f, 1f )] public float MusicVolume { get; set; } = 0.42f;
 	[Property, Range( 0f, 1f )] public float SfxVolume { get; set; } = 0.90f;
@@ -39,7 +44,7 @@ public sealed class HubAudioManager : Component
 
 	private SoundHandle _musicHandle;
 	private string _activeMusicTrack = string.Empty;
-	private HubPhase _lastPhase = HubPhase.LobbyWaiting;
+	private HubPhase _lastPhase = HubPhase.Waiting;
 	private int _lastCountdownSec = -1;
 	private int _lastTrafficState = -1;
 	private TimeUntil _nextBombTick;
@@ -106,15 +111,15 @@ public sealed class HubAudioManager : Component
 		_lastCountdownSec = -1;
 		_lastTrafficState = -1;
 
-		if ( gm.Phase == HubPhase.RoundPlaying && prev == HubPhase.RoundCountdown )
+		if ( gm.Phase == HubPhase.Playing && prev == HubPhase.Intro )
 		{
 			PlayUi( SfxCountdownGo );
 		}
-		else if ( gm.Phase == HubPhase.RoundOver || gm.Phase == HubPhase.GameOver || gm.Phase == HubPhase.TournamentOver )
+		else if ( gm.Phase == HubPhase.RoundEnd || gm.Phase == HubPhase.GameOver || gm.Phase == HubPhase.TournamentOver )
 		{
 			PlayUi( MusicVictory );
 		}
-		else if ( gm.Phase == HubPhase.GameVoting )
+		else if ( gm.Phase == HubPhase.Voting )
 		{
 			PlayUi( SfxVoteClick, 1.2f );
 		}
@@ -125,11 +130,10 @@ public sealed class HubAudioManager : Component
 		if ( IsMusicMuted )
 			return;
 
-		// Pause looping BGM briefly during celebration screens so the victory fanfare shines
 		string desiredTrack = gm.Phase switch
 		{
-			HubPhase.LobbyWaiting or HubPhase.GameVoting => MusicLobby,
-			HubPhase.RoundCountdown or HubPhase.RoundPlaying => MusicAction,
+			HubPhase.Waiting or HubPhase.Voting => MusicLobby,
+			HubPhase.Intro or HubPhase.Playing => MusicAction,
 			_ => string.Empty
 		};
 
@@ -157,15 +161,14 @@ public sealed class HubAudioManager : Component
 		}
 		else if ( _musicHandle.IsValid() )
 		{
-			// Slightly duck music during countdown for clarity
-			var targetVol = gm.Phase == HubPhase.RoundCountdown ? MusicVolume * 0.65f : MusicVolume;
+			var targetVol = gm.Phase == HubPhase.Intro ? MusicVolume * 0.65f : MusicVolume;
 			_musicHandle.Volume = MathX.Lerp( _musicHandle.Volume, targetVol, Time.Delta * 4f );
 		}
 	}
 
 	private void UpdateCountdownAudio( GameHubManager gm )
 	{
-		if ( gm.Phase != HubPhase.RoundCountdown )
+		if ( gm.Phase != HubPhase.Intro )
 			return;
 
 		var sec = (int)MathF.Ceiling( MathF.Max( 0f, gm.PhaseTimer.Relative ) );
@@ -179,7 +182,7 @@ public sealed class HubAudioManager : Component
 
 	private void UpdateMinigameDynamicAudio( GameHubManager gm )
 	{
-		if ( gm.Phase != HubPhase.RoundPlaying )
+		if ( gm.Phase != HubPhase.Playing )
 			return;
 
 		// Escalating Bomb Tag urgency ticking

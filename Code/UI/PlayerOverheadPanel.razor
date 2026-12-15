@@ -33,6 +33,10 @@
 		{
 			<label class="badge-finish">ZIEL!</label>
 		}
+		else if ( player.Health < 100 && player.Health > 0 )
+		{
+			<div class="mini-fuse"><div class="mini-fill" style="width: @($"{player.Health}%");"></div></div>
+		}
 
 		<div class="name-row">
 			<label class="name">@player.PlayerName</label>
@@ -63,9 +67,9 @@
 			player.HasBomb,
 			player.HasCrown,
 			player.HasFinishedRace,
+			player.Health,
 			player.PlayerName,
 			player.IsBot,
-			player.IsProxy,
 			bombTenths
 		);
 	}

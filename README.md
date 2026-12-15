@@ -1,29 +1,56 @@
-# Sidetron Game Hub (s&box)
+# Sidetron Game Hub v2.0 (s&box)
 
-**Sidetron Game Hub** ist ein Multiplayer-Party-Minigame-Hub für **s&box (Source 2)** mit **10 verschiedenen Minigames** in einem einzigen Projekt!
+**Sidetron Game Hub** ist ein Multiplayer-Party- & PvP-Minigame-Hub für **s&box (Source 2)** mit **18 voll spielbaren Minigames**, **8 eigenständigen 3D-Maps**, **interaktiver Game-Lobby**, **persistentem Punktesystem**, **Avatar-Shop** und **modularem Waffen-System**!
 
-## Features
+---
 
-- **10 voll spielbare Minigames mit eigenen 3D-Arenen:**
-  1. **Bomb Tag** *(Hot Potato)* — Tickende Bombe abklatschen, bevor sie explodiert.
-  2. **Boden ist Lava** *(Survival Climb)* — Steigende Lava; über Plattformen & Jump Pads bis zum Gipfel klettern.
-  3. **Color Panic** *(Farb-Alarm)* — Auf die angesagte Farbe rennen, alle anderen Felder verschwinden!
-  4. **Tile Drop** *(Bröckel-Boden)* — 3 Ebenen aus zerfallenden Feldern über dem Abgrund.
-  5. **Red Light, Green Light** *(Ampelspiel)* — Bei Grün sprinten, bei Rot einfrieren, zuerst ins Ziel!
-  6. **King of the Hill** *(Zonen-Kampf)* — Wandernde Gold-Zone halten und Gegner wegschubsen.
-  7. **Kronen-Jagd** *(Keepaway)* — Goldene Krone schnappen, halten und Verfolger abschütteln.
-  8. **Sumo Ring** *(Knockout)* — Gegner mit Power-Schubsern von der schwebenden Plattform stoßen.
-  9. **Münz-Fieber** *(Sammel-Jagd)* — Goldmünzen (+25) und Diamanten (+100) in 45 Sekunden sammeln.
-  10. **Laser-Karussell** *(Ausweichen)* — Über immer schneller rotierende Laser-Balken springen.
-- **Start-Lobby & Live-Voting:** Vor jedem Spiel stimmen alle Spieler aus bis zu 4 noch nicht gespielten Minigames ab, welches als Nächstes kommt.
-- **Warte-Lobby — Beitreten oder Zuschauen:** Spieler können jederzeit (Taste **`F`** oder per Klick im Lobby-/Scoreboard-Menü) zwischen **„Nächste Runde beitreten“** und **„Nur zuschauen (Spectate)“** wechseln. Späteinsteiger schauen automatisch bis zur nächsten Runde zu.
-- **5-Minuten-Spielblöcke mit mehreren Runden:** Jedes gewählte Spiel läuft **5 Minuten** (`300s`) lang über mehrere Runden. Danach gibt es den **+300 Spiel-Champion-Bonus** und es folgt das nächste Voting.
-- **Globales Scoreboard & 10-Spiele-Meisterschaft:** Jede Runde & jedes Spiel bringt **Globale Punkte**. Nach allen **10 Spielen** wird der **Sidetron Champion** gekürt und automatisch eine neue 10-Spiele-Saison gestartet!
-- **Musik, Sound-Effekte & visuelle Effekte (VFX):**
-  - Eigene **Lobby-Groove-** und **Action-Musik-Loops** mit automatischem Crossfade, **Sieges-Fanfare** und **Stummschaltung per Taste `M`** (oder im Scoreboard).
-  - **15 Sound-Effekte**: Countdown, GO-Horn, immer schnelleres Bomben-Ticken, Explosionen, Sprung, Dash, Jump-Pad-Boing, Schubser, Münz- & Diamant-Chimes, Ampel-Signale, UI-Klicks und Eliminierung.
-  - **Prozedurale 3D-Effekte**: Konfetti-Feuerwerk bei Siegen, leuchtende Dash-Spuren, Energieringe bei Jump Pads & Treffern, Münz-/Diamant-Funken, Bomben-Zündschnur-Funken, Lava-Glutpartikel und Bildschirm-Vignetten.
-- **KI-Übungs-Bots für alle 10 Spiele:** Host kann jederzeit Bots hinzufügen (`+ Übungs-Bot` oder Konsole `hub_addbot`), um auch alleine sofort alle 10 Spiele testen zu können.
+## Was ist neu in v2.0?
+
+- **Dedizierte Game-Lobby (`Hub Plaza`)**: Zwischen den Runden bewegst du dich frei im Lobby-Hof mit **Zielscheiben-Übungsstand** (einfach mit Linksklick beschießen!), **Lobby-Parkour-Säulen**, **4 physischen Boden-Voting-Zonen** mit schwebenden 3D-Schildern und dem **Avatar-Garderoben-Podest**.
+- **Interaktives Map- & Spiel-Voting (Boden + UI)**: Vor jedem Block stimmst du über **4 zufällige (Minigame + Map)-Kombinationen** ab — entweder indem du in der Lobby auf das entsprechende **3D-Voting-Feld** läufst oder direkt per Klick im **`TAB`-Menü**.
+- **Persistentes Globales Punktesystem (`FileSystem.Data`)**: Deine gesammelten **Lifetime-Punkte**, Siege und ausgerüsteten Kosmetika werden sitzungsübergreifend gespeichert und auf dem Globalen Scoreboard angezeigt.
+- **Avatar-Anpassung mit Punkte-Freischaltung (`B` oder Lobby-Podest)**: Schalte mit deinen Lifetime-Punkten **8 Skins/Farben**, **7 3D-Hüte** (Krone, Zylinder, Wikinger-Helm, Heiligenschein, Zauberhut u. a.) und **6 Bewegungs-Trails** (Neon, Feuer, Eis, Sternenstaub, Regenbogen) frei — für alle Spieler synchron sichtbar!
+- **Modulares Waffen- & Ausrüstungssystem**: 5 Waffen (`SniperRifle`, `PaintBlaster`, `LaserRifle`, `ChamberPistol`, `BumperHammer`) mit 3D-Waffenmodellen in der Hand, Strahl-/Projektil-Effekten und eigenem Sound — sauber pro Runde ausgerüstet und am Rundenende wieder entfernt.
+- **8 eigenständige, detailreiche Maps**: `Hub Plaza`, `Neon Colosseum`, `Skyline Towers`, `Paint Grid Arena`, `Shrinking Island`, `Volcano Tower`, `Cyber Track` und `Bunker Arena` — jeweils mit eigenem Beleuchtungs-Preset, Deckungen, Sichtlinien, Plattformen und Abgründen.
+- **Knackige Rundenzeiten (20–45s) & Klare Regelanzeige**: Vor jeder Runde zeigt der **Intro-Regelscreen** Spielname, Map, Waffe, Ziel und eine leicht verständliche Regelzeile.
+
+---
+
+## Alle 18 Minigames
+
+### 10 Klassiker (alle behalten!)
+1. **Bomb Tag** *(Hot Potato)* — Tickende Bombe abklatschen, bevor sie explodiert.
+2. **Boden ist Lava** *(Survival Climb)* — Steigende Lava; über Plattformen & Jump Pads bis zum Gipfel klettern.
+3. **Color Panic** *(Farb-Alarm)* — Auf die angesagte Farbe rennen, alle anderen Felder verschwinden!
+4. **Tile Drop** *(Bröckel-Boden)* — 3 Ebenen aus zerfallenden Feldern über dem Abgrund.
+5. **Red Light, Green Light** *(Ampelspiel)* — Bei Grün sprinten, bei Rot einfrieren, zuerst ins Ziel!
+6. **King of the Hill** *(Zonen-Kampf)* — Wandernde Gold-Zone halten und Gegner wegschubsen.
+7. **Kronen-Jagd** *(Keepaway)* — Goldene Krone schnappen, halten und Verfolger abschütteln.
+8. **Sumo Ring** *(Knockout)* — Gegner mit Power-Schubsern von der schwebenden Plattform stoßen.
+9. **Münz-Fieber** *(Sammel-Jagd)* — Goldmünzen (+25) und Diamanten (+100) sammeln.
+10. **Laser-Karussell** *(Ausweichen)* — Über immer schneller rotierende Laser-Balken springen.
+
+### 8 Neue PvP-, Waffen- & Chaos-Modi
+11. **Scharfschützen-Duell** *(Sniper Duel)* — Auf getrennten Hoch-Plattformen gegnerische Spieler (One-Shot) oder bewegliche Zielscheiben (+50 Pkt) ausschalten und hinter Deckung ausweichen.
+12. **Splat / Paint-Arena** *(Farb-Kampf)* — Färbe das 8×8-Feld durch Laufen und den Paint-Blaster in deiner Farbe ein; größte Fläche gewinnt!
+13. **Chaos-Wetter** *(Event-Runde)* — Zufällige Modifikatoren alle 9 Sekunden: **Mond-Gravitation**, **Turbo-Speed**, **Blackout mit Taschenlampe**, **Waffen-Drops** und **Meteor-Props**.
+14. **Schrumpf-Insel** *(Shrinking LMS)* — Äußere Plattform-Ringe brechen schrittweise weg; schubse Gegner mit dem Bumper-Hammer in den Abgrund, bis nur noch einer steht!
+15. **One in the Chamber** *(1 Schuss)* — Pistole mit 1 One-Shot-Kugel + Nahkampf-Schubser; jeder Eliminierungs-Treffer lädt sofort +1 Kugel nach!
+16. **Gun-Game Sprint** *(Waffen-Leiter)* — Kämpfe dich durch 4 Waffenstufen (`BumperHammer` → `ChamberPistol` → `LaserRifle` → `SniperRifle`); erster mit Stufe 4 gewinnt!
+17. **Laser-Tag Arena** *(Sci-Fi PvP)* — Schnelles Dauerfeuer-PvP mit dem Laser-Gewehr und sofortigem Respawn; meiste Treffer & Eliminierungen gewinnen.
+18. **Bumper-Arena** *(Hammer-Chaos)* — Massiver Rückstoß-Hammer auf enger Plattform; schleudere Gegner von der Insel und überlebe!
+
+---
+
+## Runden- & Spielablauf
+
+- **Saubere State-Machine**: `Waiting` → `Voting` → `Intro` → `Playing` → `RoundEnd` → `GameOver` → `TournamentOver`.
+- **Beitreten oder Zuschauen (`F`)**: Spieler können jederzeit zwischen **„Nächste Runde beitreten“** und **„Nur zuschauen (Spectate)“** wechseln. Späteinsteiger schauen automatisch bis zur nächsten Runde zu.
+- **5-Minuten-Spielblöcke (`300s`)**: Jedes gewählte Spiel läuft über mehrere knackige 20–45s Runden, gefolgt vom **+300 Spiel-Champion-Bonus** und dem nächsten Map+Game-Voting.
+- **10-Spiele-Meisterschaft**: Nach 10 absolvierten Spielen wird der **Sidetron Champion** gekürt und automatisch eine neue Saison gestartet (Lifetime-Punkte bleiben dauerhaft erhalten!).
+- **Musik, 20 Sound-Effekte & 3D-VFX**: Lobby-Groove, Action-Loop, Sieges-Fanfare, Waffen-SFX (Sniper, Laser, Paint, Hammer), Shop-Freischalt-Sound, Konfetti, Strahl-Tracer, Trails & Taschenlampe.
+
+---
 
 ## Steuerung
 
@@ -32,21 +59,27 @@
 | `W / A / S / D` | Laufen |
 | `Leertaste` | Springen |
 | `Shift` | Dash-Boost |
-| `Linksklick` | Primär-Aktion (Abklatschen / Schubsen / Krone klauen) |
+| `Linksklick` | Schießen / Hammer / Abklatschen / Schubsen (auch Lobby-Zielscheiben!) |
+| `B` | **Avatar-Shop & Garderobe** öffnen / schließen |
 | `C` | Kamera wechseln (Third-Person / First-Person) |
 | `F` | Umschalten: **Nächste Runde beitreten** ↔ **Zuschauen** |
 | `M` | **Musik ein / aus** |
-| `TAB` (halten) | **Globales Scoreboard**, 10-Spiele-Fortschritt & Host-Steuerung |
+| `TAB` (halten) | **Globales Scoreboard**, Map+Game-Voting & Host-Steuerung |
+
+---
 
 ## Host-Konsolenbefehle
 
-- `hub_addbot` — Spawnt einen KI-Übungsbot
+- `hub_addbot` — Spawnt einen KI-Übungsbot (unterstützt alle 18 Minigames)
 - `hub_removebot` — Entfernt einen Bot
 - `hub_nextgame` — Beendet den aktuellen 5-Minuten-Block sofort & startet das nächste Voting
-- `hub_play <1-10>` — Startet direkt eines der 10 Minigames (1=BombTag … 10=SpinnerSweep)
+- `hub_play <1-18>` — Startet direkt eines der 18 Minigames (`1` = BombTag … `18` = BumperArena)
 
-## Im s&box Editor öffnen
+---
 
-1. Repository klonen oder als ZIP herunterladen nach `C:\Users\<Name>\Documents\S&box Projects\sidetron-game-hub`.
-2. Im **s&box Launcher** unter **Projects** auf **Add / Open Existing** klicken und `sidetron_game_hub.sbproj` auswählen.
-3. Im Editor `Assets/scenes/hub.scene` öffnen und **Play (`F5`)** drücken!
+## Im s&box Editor öffnen / aktualisieren
+
+1. **Neu klonen** oder im bestehenden Ordner `git pull` ausführen:
+   `C:\Users\<Name>\Documents\S&box Projects\sidetron-game-hub`
+2. Im **s&box Launcher** unter **Projects** das Projekt `sidetron_game_hub.sbproj` öffnen.
+3. `Assets/scenes/hub.scene` laden und **Play (`F5`)** drücken!
