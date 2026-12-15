@@ -1,0 +1,105 @@
+{
+  "_comment": "Sidetron Game Hub - Pterodactyl Panel v1 Egg (PTDL_v2) for s&box Dedicated Server (App ID 1892930)",
+  "meta": {
+    "version": "PTDL_v2",
+    "update_url": null
+  },
+  "exported_at": "2026-12-15T16:00:00+01:00",
+  "name": "Sidetron s&box Dedicated Server",
+  "author": "Sidetron",
+  "description": "Installiert und startet den offiziellen s&box Dedicated Server (Steam App ID 1892930) unter Linux via Wine/SteamCMD fuer Sidetron Game Hub oder beliebige s&box Games.",
+  "features": [
+    "steam_disk_space"
+  ],
+  "docker_images": {
+    "Pterodactyl Wine Latest (Empfohlen)": "ghcr.io/pterodactyl/yolks:wine_latest",
+    "Community Validated Wine Image": "sacredservers/sbox-dedicated-wine:validated-20260822"
+  },
+  "file_denylist": [],
+  "startup": "bash /home/container/start-sidetron-sbox.sh",
+  "config": {
+    "files": "{}",
+    "startup": "{\r\n    \"done\": \"Connected to Steam\"\r\n}",
+    "logs": "{}",
+    "stop": "quit"
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\nset -e\n\necho '[Sidetron s&box] Installiere Abhaengigkeiten & SteamCMD...'\napt-get update -y\napt-get install -y curl tar ca-certificates lib32gcc-s1\n\nmkdir -p /mnt/server/steamcmd /mnt/server/projects\ncd /mnt/server/steamcmd\ncurl -sqL 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz' | tar -xzf -\n\nBETA_FLAG=\"\"\nif [ -n \"${STEAM_BRANCH}\" ] && [ \"${STEAM_BRANCH}\" != \"public\" ]; then\n  BETA_FLAG=\"-beta ${STEAM_BRANCH}\"\nfi\n\necho '[Sidetron s&box] Lade s&box Dedicated Server (App ID 1892930, Windows Depot)...'\n/mnt/server/steamcmd/steamcmd.sh \\\n  +@sSteamCmdForcePlatformType windows \\\n  +force_install_dir /mnt/server \\\n  +login anonymous \\\n  +app_update 1892930 ${BETA_FLAG} validate \\\n  +quit\n\ncat > /mnt/server/start-sidetron-sbox.sh <<'LAUNCHER'\n#!/usr/bin/env bash\nset -euo pipefail\ncd /home/container\n\nexport WINEDEBUG=-all\nexport WINEPREFIX=/home/container/.wine\nexport WINEARCH=win64\n\nif [ \"${AUTO_UPDATE:-1}\" = \"1\" ] && [ -x /home/container/steamcmd/steamcmd.sh ]; then\n  echo '[Sidetron s&box] Pruefe auf s&box Server-Updates (App ID 1892930)...'\n  BETA_FLAG=\"\"\n  if [ -n \"${STEAM_BRANCH:-}\" ] && [ \"${STEAM_BRANCH}\" != \"public\" ]; then\n    BETA_FLAG=\"-beta ${STEAM_BRANCH}\"\n  fi\n  /home/container/steamcmd/steamcmd.sh \\\n    +@sSteamCmdForcePlatformType windows \\\n    +force_install_dir /home/container \\\n    +login anonymous \\\n    +app_update 1892930 ${BETA_FLAG} \\\n    +quit || echo '[WARN] SteamCMD Update fehlgeschlagen, starte bestehende Version...'\nfi\n\nif [ ! -f /home/container/sbox-server.exe ]; then\n  echo '[FEHLER] sbox-server.exe wurde nicht gefunden! Bitte fuehre im Panel Reinstall aus.'\n  exit 1\nfi\n\nARGS=(\n  +hostname \"${SERVER_NAME:-Sidetron Game Hub}\"\n  +game ${GAME_IDENT:-facepunch.sandbox}\n  +port \"${SERVER_PORT:-27015}\"\n  +net_query_port \"${QUERY_PORT:-27016}\"\n)\n\nif [ -n \"${STEAM_TOKEN:-}\" ]; then\n  ARGS+=(+net_game_server_token \"${STEAM_TOKEN}\")\nfi\n\nif [ -n \"${EXTRA_ARGS:-}\" ]; then\n  # shellcheck disable=SC2206\n  ARGS+=(${EXTRA_ARGS})\nfi\n\necho \"[Sidetron s&box] Starte sbox-server.exe ${ARGS[*]}\"\nWINE_BIN=\"$(command -v wine64 || command -v wine)\"\n\nif command -v xvfb-run >/dev/null 2>&1; then\n  exec xvfb-run --auto-servernum --server-args='-screen 0 1024x768x24' \"${WINE_BIN}\" /home/container/sbox-server.exe \"${ARGS[@]}\"\nelse\n  exec \"${WINE_BIN}\" /home/container/sbox-server.exe \"${ARGS[@]}\"\nfi\nLAUNCHER\n\nchmod +x /mnt/server/start-sidetron-sbox.sh\necho '[Sidetron s&box] Installation abgeschlossen!'\n",
+      "container": "ghcr.io/pterodactyl/installers:debian",
+      "entrypoint": "bash"
+    }
+  },
+  "variables": [
+    {
+      "name": "Game Ident / Lokales Projekt",
+      "description": "sbox.game Package-Ident (z. B. sidetron.sidetron_game_hub oder facepunch.sandbox facepunch.flatgrass) ODER Pfad zu einer hochgeladenen .sbproj-Datei (z. B. projects/sidetron-game-hub/sidetron_game_hub.sbproj).",
+      "env_variable": "GAME_IDENT",
+      "default_value": "sidetron.sidetron_game_hub",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|max:200",
+      "field_type": "text"
+    },
+    {
+      "name": "Server-Name (Hostname)",
+      "description": "Oeffentlicher Name deines s&box Servers in der Serverliste.",
+      "env_variable": "SERVER_NAME",
+      "default_value": "Sidetron Game Hub | 18 Minigames",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|max:96",
+      "field_type": "text"
+    },
+    {
+      "name": "Query Port (UDP)",
+      "description": "Zweiter zugewiesener UDP-Port fuer Steam-Serverabfragen (Standard: 27016). Muss als zusaetzliche Allocation im Panel zugewiesen sein.",
+      "env_variable": "QUERY_PORT",
+      "default_value": "27016",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|integer|between:1024,65535",
+      "field_type": "text"
+    },
+    {
+      "name": "Auto-Update bei Serverstart",
+      "description": "1 = s&box Dedicated Server (App ID 1892930) bei jedem Start automatisch ueber SteamCMD aktualisieren, 0 = deaktiviert.",
+      "env_variable": "AUTO_UPDATE",
+      "default_value": "1",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|boolean",
+      "field_type": "text"
+    },
+    {
+      "name": "Steam Branch",
+      "description": "SteamCMD Branch: 'public' fuer normale Releases oder 'staging' fuer Staging-Builds.",
+      "env_variable": "STEAM_BRANCH",
+      "default_value": "public",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|in:public,staging",
+      "field_type": "text"
+    },
+    {
+      "name": "Steam Game Server Token (GSLT)",
+      "description": "Optionaler Token von steamcommunity.com/dev/managegameservers, damit dein Server bei Neustarts immer dieselbe Steam-ID behaelt.",
+      "env_variable": "STEAM_TOKEN",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "nullable|string|max:256",
+      "field_type": "text"
+    },
+    {
+      "name": "Zusaetzliche Start-Parameter",
+      "description": "Optionale weitere s&box Konsolen-Parameter (z. B. +maxplayers 16).",
+      "env_variable": "EXTRA_ARGS",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "nullable|string|max:500",
+      "field_type": "text"
+    }
+  ]
+}
