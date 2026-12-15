@@ -6,7 +6,7 @@
   "Ident": "sidetron_game_hub",
   "Schema": 1,
   "IncludeSourceFiles": false,
-  "Resources": null,
+  "Resources": "sounds/*.sound",
   "PublishUsedAssetsOnly": true,
   "PackageReferences": [],
   "EditorReferences": null,
