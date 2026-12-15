@@ -25,12 +25,15 @@ fi
 
 # Steamworks SDK Symlink (laut offizieller Facepunch s&box Doku erforderlich)
 mkdir -p "${HOME}/.steam/sdk64" "${HOME}/.steam/sdk32"
-if [ -f /home/container/steamcmd/linux64/steamclient.so ]; then
-  ln -sf /home/container/steamcmd/linux64/steamclient.so "${HOME}/.steam/sdk64/steamclient.so"
-  echo '[Sidetron s&box] steamclient.so (64-bit) verlinkt.'
-elif [ -f /home/container/linux64/steamclient.so ]; then
-  ln -sf /home/container/linux64/steamclient.so "${HOME}/.steam/sdk64/steamclient.so"
-  echo '[Sidetron s&box] steamclient.so (64-bit) verlinkt.'
+# Prefer the steamclient.so that ships with the s&box server (matches its build),
+# SteamCMD's only as a fallback.
+SC64=""
+for c in /home/container/steamclient.so /home/container/linux64/steamclient.so /home/container/steamcmd/linux64/steamclient.so; do
+  if [ -f "$c" ]; then SC64="$c"; break; fi
+done
+if [ -n "${SC64}" ]; then
+  ln -sf "${SC64}" "${HOME}/.steam/sdk64/steamclient.so"
+  echo "[Sidetron s&box] steamclient.so (64-bit) verlinkt: ${SC64}"
 else
   echo '[WARN] steamclient.so nicht gefunden — Steam-Verbindung koennte OFFLINE bleiben!'
 fi
