@@ -68,7 +68,7 @@ fi
 ARGS=(
   +hostname "${SERVER_NAME:-Sidetron Game Hub}"
   +game "${GAME_ARG}"
-  +port "${SERVER_PORT:-27015}"
+  +net_local_port "${SERVER_PORT:-27015}"
   +net_query_port "${QUERY_PORT:-27016}"
 )
 
@@ -82,4 +82,6 @@ if [ -n "${EXTRA_ARGS:-}" ]; then
 fi
 
 echo "[Sidetron s&box] Starte ./sbox-server ${ARGS[*]}"
-exec /home/container/sbox-server "${ARGS[@]}"
+# The panel console (xterm.js) answers the server's cursor queries (ESC[6n) as input.
+# Without a filter those answers end up in front of every command -> "Unknown Command '�...'".
+exec /home/container/sbox-server "${ARGS[@]}" < <(sed -u -e 's/\x1b\[[0-9;?]*[A-Za-z]//g' -e 's/\x1b//g')
