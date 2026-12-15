@@ -19,9 +19,9 @@
   "startup": "bash /home/container/start-sidetron-sbox.sh",
   "config": {
     "files": "{}",
-    "startup": "{\r\n    \"done\": \"Connected to Steam\"\r\n}",
+    "startup": "{\r\n    \"done\": \"Network \"\r\n}",
     "logs": "{}",
-    "stop": "quit"
+    "stop": "^C"
   },
   "scripts": {
     "installation": {

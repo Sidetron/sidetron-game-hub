@@ -9,11 +9,18 @@ export LINES=40
 stty rows 40 cols 120 2>/dev/null || true
 
 # Steamworks SDK Symlink (laut offizieller Facepunch s&box Doku erforderlich)
-mkdir -p "${HOME}/.steam/sdk64"
+mkdir -p "${HOME}/.steam/sdk64" "${HOME}/.steam/sdk32"
 if [ -f /home/container/steamcmd/linux64/steamclient.so ]; then
   ln -sf /home/container/steamcmd/linux64/steamclient.so "${HOME}/.steam/sdk64/steamclient.so"
+  echo '[Sidetron s&box] steamclient.so (64-bit) verlinkt.'
 elif [ -f /home/container/linux64/steamclient.so ]; then
   ln -sf /home/container/linux64/steamclient.so "${HOME}/.steam/sdk64/steamclient.so"
+  echo '[Sidetron s&box] steamclient.so (64-bit) verlinkt.'
+else
+  echo '[WARN] steamclient.so nicht gefunden — Steam-Verbindung koennte OFFLINE bleiben!'
+fi
+if [ -f /home/container/steamcmd/linux32/steamclient.so ]; then
+  ln -sf /home/container/steamcmd/linux32/steamclient.so "${HOME}/.steam/sdk32/steamclient.so"
 fi
 
 if [ "${AUTO_UPDATE:-1}" = "1" ]; then

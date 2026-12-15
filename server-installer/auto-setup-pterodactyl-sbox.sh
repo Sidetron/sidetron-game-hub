@@ -254,6 +254,12 @@ if (!$egg) {
         if (!empty($eggJson['description'])) {
             $egg->description = $eggJson['description'];
         }
+        if (!empty($eggJson['config']['startup'])) {
+            $egg->config_startup = $eggJson['config']['startup'];
+        }
+        if (!empty($eggJson['config']['stop'])) {
+            $egg->config_stop = $eggJson['config']['stop'];
+        }
         $egg->save();
     }
     echo "[ OK ] Vorhandenes Egg '{$egg->name}' aktualisiert (ID {$egg->id}).\n";
