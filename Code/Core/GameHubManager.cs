@@ -366,10 +366,10 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		VoteOption3 = unplayed.Count > 2 ? (int)unplayed[2].Id : 0;
 		VoteOption4 = unplayed.Count > 3 ? (int)unplayed[3].Id : 0;
 
-		var m1 = unplayed.Count > 0 ? PickMapOrCustom( unplayed[0].Id ) : (MapId.HubPlaza, string.Empty);
-		var m2 = unplayed.Count > 1 ? PickMapOrCustom( unplayed[1].Id ) : (MapId.HubPlaza, string.Empty);
-		var m3 = unplayed.Count > 2 ? PickMapOrCustom( unplayed[2].Id ) : (MapId.HubPlaza, string.Empty);
-		var m4 = unplayed.Count > 3 ? PickMapOrCustom( unplayed[3].Id ) : (MapId.HubPlaza, string.Empty);
+		(MapId Map, string CustomPath) m1 = unplayed.Count > 0 ? PickMapOrCustom( unplayed[0].Id ) : (MapId.HubPlaza, string.Empty);
+		(MapId Map, string CustomPath) m2 = unplayed.Count > 1 ? PickMapOrCustom( unplayed[1].Id ) : (MapId.HubPlaza, string.Empty);
+		(MapId Map, string CustomPath) m3 = unplayed.Count > 2 ? PickMapOrCustom( unplayed[2].Id ) : (MapId.HubPlaza, string.Empty);
+		(MapId Map, string CustomPath) m4 = unplayed.Count > 3 ? PickMapOrCustom( unplayed[3].Id ) : (MapId.HubPlaza, string.Empty);
 
 		VoteMap1 = (int)m1.Map;
 		VoteMap2 = (int)m2.Map;

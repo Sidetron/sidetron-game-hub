@@ -415,7 +415,7 @@ public sealed class ArenaBuilder : Component
 		if ( prefabScene is null )
 			return false;
 
-		var inst = prefabScene.Clone( Transform.Zero, parent: _arenaRoot, startEnabled: true, name: $"CustomMap_{customMapPath}" );
+		var inst = prefabScene.Clone( new Transform( Vector3.Zero, Rotation.Identity, 1f ), parent: _arenaRoot, startEnabled: true, name: $"CustomMap_{customMapPath}" );
 		if ( !inst.IsValid() )
 			return false;
 
