@@ -1,0 +1,303 @@
+{
+  "__guid": "90807768-c199-4f4f-b4a3-d2d3632676d5",
+  "GameObjects": [
+    {
+      "__guid": "94724c3c-ecb7-403b-9774-6fc0a0acab2b",
+      "__version": 1,
+      "Flags": 0,
+      "Name": "Scene Information",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkInterpolation": true,
+      "NetworkOrphaned": 0,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.SceneInformation",
+          "__guid": "56537601-d566-48d5-9bc3-ab87c8386664",
+          "__enabled": true,
+          "Author": "Sidetron",
+          "Changes": "",
+          "Description": "Sidetron Game Hub \u2014 10 Multiplayer Party Minigames",
+          "Group": null,
+          "SceneTags": "party,hub,minigames",
+          "Title": "Sidetron Game Hub",
+          "Version": null
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "8214d95c-6224-430a-b91b-7d16c5835ce8",
+      "__version": 1,
+      "Flags": 0,
+      "Name": "Sun",
+      "Position": "0,0,1200",
+      "Rotation": "-0.0729315,0.4822396,0.1305433,0.8631827",
+      "Scale": "1,1,1",
+      "Tags": "light_directional,light",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkInterpolation": true,
+      "NetworkOrphaned": 0,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.DirectionalLight",
+          "__guid": "bf623626-8825-405a-9734-a56e56415090",
+          "__enabled": true,
+          "FogMode": "Enabled",
+          "FogStrength": 1,
+          "LightColor": "1,0.98,0.94,1",
+          "Shadows": true,
+          "SkyColor": "0.26,0.34,0.48,1"
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "f61eef19-9b8c-4634-b7fc-e475765d1e0c",
+      "__version": 1,
+      "Flags": 0,
+      "Name": "2D Skybox",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "skybox",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkInterpolation": true,
+      "NetworkOrphaned": 0,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.SkyBox2D",
+          "__guid": "ad3ff7ae-98c7-4830-aa3e-951f8de7dca4",
+          "__enabled": true,
+          "SkyMaterial": "materials/skybox/skybox_day_01.vmat",
+          "Tint": "1,1,1,1"
+        },
+        {
+          "__type": "Sandbox.EnvmapProbe",
+          "__guid": "1295e126-a89b-4e4d-9d21-23c4a8b7ea2d",
+          "__enabled": true,
+          "Texture": "textures/cubemaps/default2.vtex",
+          "Bounds": {
+            "Mins": "-4096,-4096,-1024",
+            "Maxs": "4096,4096,2048"
+          },
+          "DelayBetweenUpdates": 0.1,
+          "Feathering": 0.02,
+          "FrameInterval": 5,
+          "MaxDistance": 4096,
+          "Projection": "Sphere",
+          "RenderDynamically": false,
+          "TintColor": "1,1,1,1",
+          "UpdateStrategy": "OnEnabled",
+          "ZFar": 8192,
+          "ZNear": 16
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "eba2e8c5-5499-4ea4-b2b1-dc4ecf570f19",
+      "__version": 1,
+      "Flags": 0,
+      "Name": "Main Camera",
+      "Position": "-820,-820,660",
+      "Rotation": "-0.1448582,0.2860239,0.4279631,0.8450171",
+      "Scale": "1,1,1",
+      "Tags": "maincamera",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkInterpolation": true,
+      "NetworkOrphaned": 0,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.CameraComponent",
+          "__guid": "106b129e-1dce-4bad-b4a2-4d3b46fa23b6",
+          "__enabled": true,
+          "BackgroundColor": "0.14,0.19,0.3,1",
+          "ClearFlags": "All",
+          "FieldOfView": 75,
+          "IsMainCamera": true,
+          "Orthographic": false,
+          "OrthographicHeight": 1204,
+          "Priority": 1,
+          "RenderExcludeTags": "",
+          "RenderTags": "",
+          "TargetEye": "None",
+          "Viewport": "0,0,1,1",
+          "ZFar": 20000,
+          "ZNear": 5
+        },
+        {
+          "__type": "Sandbox.Bloom",
+          "__guid": "d05f4432-7db2-4daa-a4d5-de723ad81f34",
+          "__enabled": true,
+          "Mode": "Additive",
+          "Strength": 0.35,
+          "Threshold": 0.65,
+          "ThresholdWidth": 0.5
+        },
+        {
+          "__type": "Sandbox.Tonemapping",
+          "__guid": "510d0ff7-63ef-49d7-ad22-173b0e1312b7",
+          "__enabled": true,
+          "ExposureCompensation": 0,
+          "MaximumExposure": 2,
+          "MinimumExposure": 1,
+          "Rate": 1
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "d1f86f46-ded9-479f-8809-fd5c37259c5f",
+      "__version": 1,
+      "Flags": 0,
+      "Name": "Game Hub Manager",
+      "Position": "0,0,100",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 1,
+      "NetworkInterpolation": true,
+      "NetworkOrphaned": 0,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "SidetronGameHub.GameHubManager",
+          "__guid": "45d9ab17-7186-41e8-83b9-d204aafb7f65",
+          "__enabled": true,
+          "AutoStartServer": true,
+          "MinPlayersToStart": 2,
+          "VoteDuration": 18.0,
+          "GameBlockDuration": 300.0,
+          "RoundCountdownDuration": 3.5,
+          "RoundOverDuration": 4.5,
+          "GameOverDuration": 7.0,
+          "TournamentOverDuration": 12.0
+        },
+        {
+          "__type": "SidetronGameHub.ArenaBuilder",
+          "__guid": "368fc0b8-4da2-4a5c-919d-db33c93d8cc7",
+          "__enabled": true
+        },
+        {
+          "__type": "SidetronGameHub.HubAudioManager",
+          "__guid": "24707896-aa01-4e47-91fa-f7140ffae04e",
+          "__enabled": true,
+          "MusicVolume": 0.42,
+          "SfxVolume": 0.9
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "42845eda-182f-411f-b346-f6ea4975b6ad",
+      "__version": 1,
+      "Flags": 0,
+      "Name": "EditorPreviewPlatform",
+      "Position": "0,0,-25",
+      "Rotation": "0,0,0,1",
+      "Scale": "28,28,1",
+      "Tags": "solid",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkInterpolation": true,
+      "NetworkOrphaned": 0,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.ModelRenderer",
+          "__guid": "41c88e74-f652-42c8-8aba-4a5e733cc596",
+          "__enabled": true,
+          "BodyGroups": 18446744073709551615,
+          "MaterialGroup": null,
+          "MaterialOverride": "materials/default.vmat",
+          "Model": "models/dev/box.vmdl",
+          "RenderType": "On",
+          "Tint": "0.14,0.18,0.28,1"
+        },
+        {
+          "__type": "Sandbox.BoxCollider",
+          "__guid": "118b260e-fefe-4ea2-bae3-e68c7967f09a",
+          "__enabled": true,
+          "Center": "0,0,0",
+          "IsTrigger": false,
+          "Scale": "50,50,50",
+          "Static": true
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "7e33b690-f64b-46e3-9373-a6e103a34ff8",
+      "__version": 1,
+      "Flags": 0,
+      "Name": "HUD",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkInterpolation": true,
+      "NetworkOrphaned": 0,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.ScreenPanel",
+          "__guid": "472fbbed-4027-443d-bfcc-173c1f14c8a9",
+          "__enabled": true,
+          "AutoScreenScale": true,
+          "Opacity": 1,
+          "Scale": 1,
+          "ScaleStrategy": "ConsistentHeight",
+          "TargetCamera": null,
+          "ZIndex": 100
+        },
+        {
+          "__type": "SidetronGameHub.UI.HubHud",
+          "__guid": "f9b4e371-6d72-41cc-8a79-9eb486fafbda",
+          "__enabled": true
+        }
+      ],
+      "Children": []
+    }
+  ],
+  "SceneProperties": {
+    "FixedUpdateFrequency": 50,
+    "NetworkInterpolation": true,
+    "TimeScale": 1,
+    "WantsSystemScene": true,
+    "Metadata": {
+      "Title": "Sidetron Game Hub"
+    },
+    "NavMesh": {
+      "Enabled": false,
+      "IncludeStaticBodies": true,
+      "IncludeKeyframedBodies": true,
+      "EditorAutoUpdate": true,
+      "AgentHeight": 64,
+      "AgentRadius": 16,
+      "AgentStepSize": 18,
+      "AgentMaxSlope": 40,
+      "ExcludedBodies": "",
+      "IncludedBodies": ""
+    }
+  },
+  "ResourceVersion": 3,
+  "Title": "Sidetron Game Hub",
+  "Description": "Sidetron Game Hub \u2014 10 Multiplayer Party Minigames",
+  "__references": [],
+  "__version": 3
+}

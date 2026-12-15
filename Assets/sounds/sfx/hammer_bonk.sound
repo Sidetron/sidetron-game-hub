@@ -1,0 +1,18 @@
+{
+  "UI": false,
+  "Volume": "0.95",
+  "Pitch": "0.92,1.08,0",
+  "Decibels": 75,
+  "SelectionMode": "Random",
+  "Sounds": [
+    "sounds/sfx/hammer_bonk.vsnd"
+  ],
+  "Occlusion": false,
+  "AirAbsorption": false,
+  "Transmission": false,
+  "OcclusionRadius": 64,
+  "DistanceAttenuation": true,
+  "Distance": 4200,
+  "__references": [],
+  "__version": 0
+}

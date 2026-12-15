@@ -1,0 +1,18 @@
+{
+  "UI": true,
+  "Volume": "0.62",
+  "Pitch": "1.00,1.00,0",
+  "Decibels": 75,
+  "SelectionMode": "Random",
+  "Sounds": [
+    "sounds/sfx/bomb_tick.vsnd"
+  ],
+  "Occlusion": false,
+  "AirAbsorption": false,
+  "Transmission": false,
+  "OcclusionRadius": 64,
+  "DistanceAttenuation": false,
+  "Distance": 4000,
+  "__references": [],
+  "__version": 0
+}

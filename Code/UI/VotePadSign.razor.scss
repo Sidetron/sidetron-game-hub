@@ -1,0 +1,65 @@
+VotePadSign {
+	width: 100%;
+	height: 100%;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	font-family: Poppins, Roboto, Arial, sans-serif;
+
+	.sign {
+		width: 100%;
+		padding: 28px 34px;
+		border-radius: 26px;
+		background-color: rgba(15, 23, 42, 0.94);
+		border: 6px solid rgba(148, 163, 184, 0.45);
+		box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 10px;
+		text-align: center;
+	}
+
+	.sign.wardrobe {
+		border-color: #facc15;
+		background-color: rgba(30, 22, 8, 0.94);
+	}
+
+	.sign.idle {
+		opacity: 0.82;
+	}
+
+	.eyebrow {
+		font-size: 28px;
+		font-weight: 900;
+		letter-spacing: 2px;
+		color: #facc15;
+	}
+
+	.title {
+		font-size: 52px;
+		font-weight: 900;
+		color: #ffffff;
+	}
+
+	.map {
+		font-size: 32px;
+		font-weight: 700;
+		color: #e2e8f0;
+	}
+
+	.sub {
+		font-size: 30px;
+		font-weight: 700;
+		color: #cbd5e1;
+	}
+
+	.votes {
+		margin-top: 8px;
+		padding: 8px 28px;
+		border-radius: 999px;
+		color: #0f172a;
+		font-size: 32px;
+		font-weight: 900;
+	}
+}

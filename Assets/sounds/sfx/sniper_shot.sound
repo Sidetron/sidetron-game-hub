@@ -1,0 +1,18 @@
+{
+  "UI": false,
+  "Volume": "0.95",
+  "Pitch": "0.96,1.04,0",
+  "Decibels": 75,
+  "SelectionMode": "Random",
+  "Sounds": [
+    "sounds/sfx/sniper_shot.vsnd"
+  ],
+  "Occlusion": false,
+  "AirAbsorption": false,
+  "Transmission": false,
+  "OcclusionRadius": 64,
+  "DistanceAttenuation": true,
+  "Distance": 5500,
+  "__references": [],
+  "__version": 0
+}

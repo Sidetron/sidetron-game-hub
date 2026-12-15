@@ -1,0 +1,96 @@
+@using Sandbox;
+@using Sandbox.UI;
+@using SidetronGameHub;
+@inherits PanelComponent
+@namespace SidetronGameHub.UI
+
+@{
+	var player = Components.GetInAncestorsOrSelf<HubPlayer>();
+	if ( !player.IsValid() || player.IsSpectating )
+		return;
+
+	if ( !player.IsProxy && !player.IsBot )
+		return;
+
+	var gm = GameHubManager.Instance;
+	var bombRem = gm.IsValid() ? MathF.Max( 0f, gm.BombTimer.Relative ) : 0f;
+	var fuseTotal = gm.IsValid() ? MathF.Max( 1f, gm.CurrentFuseDuration ) : 16f;
+	var pct = ((bombRem / fuseTotal) * 100f).Clamp( 0f, 100f );
+	var shieldRem = MathF.Max( 0f, player.SpawnProtectionUntil.Relative );
+	var shielded = player.IsSpawnProtected;
+	var hp = player.Health.Clamp( 0, 100 );
+	var showHpBar = !player.HasBomb && (player.EquippedWeapon != WeaponId.None || hp < 100);
+	var hpColor = hp > 60 ? "#22c55e" : (hp > 30 ? "#f59e0b" : "#ef4444");
+}
+
+<root class="@(player.HasBomb ? "is-bomb" : "") @(player.HasCrown ? "is-crown" : "") @(shielded ? "is-shield" : "")">
+	<div class="plate">
+		@if ( shielded )
+		{
+			<label class="badge-shield">SCHILD · @($"{shieldRem:0.0}s")</label>
+		}
+		else if ( player.HasBomb )
+		{
+			<label class="badge-bomb">BOMBE · @($"{bombRem:0.0}s")</label>
+			<div class="mini-fuse"><div class="mini-fill" style="width: @($"{pct:0.#}%");"></div></div>
+		}
+		else if ( player.HasCrown )
+		{
+			<label class="badge-crown">KRONE</label>
+		}
+		else if ( player.HasFinishedRace )
+		{
+			<label class="badge-finish">ZIEL!</label>
+		}
+
+		<div class="name-row">
+			<label class="name">@player.PlayerName</label>
+			@if ( player.IsBot )
+			{
+				<label class="tag">BOT</label>
+			}
+		</div>
+
+		@if ( showHpBar )
+		{
+			<div class="hp-row">
+				<div class="hp-track">
+					<div class="hp-fill" style="width: @($"{hp}%"); background-color: @hpColor;"></div>
+				</div>
+				<label class="hp-num" style="color: @hpColor;">@hp</label>
+			</div>
+		}
+	</div>
+</root>
+
+@code
+{
+	protected override int BuildHash()
+	{
+		var player = Components.GetInAncestorsOrSelf<HubPlayer>();
+		var gm = GameHubManager.Instance;
+
+		if ( !player.IsValid() )
+			return 0;
+
+		var bombTenths = player.HasBomb && gm.IsValid()
+			? (int)(MathF.Max( 0f, gm.BombTimer.Relative ) * 10f)
+			: 0;
+		var shieldTenths = player.IsSpawnProtected
+			? (int)(MathF.Max( 0f, player.SpawnProtectionUntil.Relative ) * 10f)
+			: 0;
+
+		var hash = new HashCode();
+		hash.Add( player.IsSpectating );
+		hash.Add( player.HasBomb );
+		hash.Add( player.HasCrown );
+		hash.Add( player.HasFinishedRace );
+		hash.Add( player.EquippedWeapon );
+		hash.Add( player.Health );
+		hash.Add( player.PlayerName );
+		hash.Add( player.IsBot );
+		hash.Add( bombTenths );
+		hash.Add( shieldTenths );
+		return hash.ToHashCode();
+	}
+}
