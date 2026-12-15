@@ -65,10 +65,11 @@ if [[ "${GAME_ARG}" == *.sbproj && "${GAME_ARG}" != /* ]]; then
   GAME_ARG="/home/container/${GAME_ARG}"
 fi
 
+# Order matters: +game starts the server immediately, so ALL settings
+# (port, token, extra) must come BEFORE +game, otherwise they apply too late.
 ARGS=(
   +hostname "${SERVER_NAME:-Sidetron Game Hub}"
-  +game "${GAME_ARG}"
-  +net_local_port "${SERVER_PORT:-27015}"
+  +port "${SERVER_PORT:-27015}"
   +net_query_port "${QUERY_PORT:-27016}"
 )
 
@@ -80,6 +81,8 @@ if [ -n "${EXTRA_ARGS:-}" ]; then
   # shellcheck disable=SC2206
   ARGS+=(${EXTRA_ARGS})
 fi
+
+ARGS+=(+game "${GAME_ARG}")
 
 echo "[Sidetron s&box] Starte ./sbox-server ${ARGS[*]}"
 # The panel console (xterm.js) answers the server's cursor queries (ESC[6n) as input.
