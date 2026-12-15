@@ -28,7 +28,8 @@ mkdir -p "${HOME}/.steam/sdk64" "${HOME}/.steam/sdk32"
 # Prefer the steamclient.so that ships with the s&box server (matches its build),
 # SteamCMD's only as a fallback.
 SC64=""
-for c in /home/container/steamclient.so /home/container/linux64/steamclient.so /home/container/steamcmd/linux64/steamclient.so; do
+# (/home/container/steamclient.so is 32-bit and must NOT be used)
+for c in /home/container/linux64/steamclient.so /home/container/steamcmd/linux64/steamclient.so; do
   if [ -f "$c" ]; then SC64="$c"; break; fi
 done
 if [ -n "${SC64}" ]; then
