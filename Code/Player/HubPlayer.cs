@@ -60,6 +60,8 @@ public sealed class HubPlayer : Component
 	[Sync( SyncFlags.FromHost )] public bool HasFinishedRace { get; set; }
 	[Sync( SyncFlags.FromHost )] public float SpeedMultiplier { get; set; } = 1.0f;
 	[Sync( SyncFlags.FromHost )] public float GravityMultiplier { get; set; } = 1.0f;
+	[Sync( SyncFlags.FromHost )] public TimeUntil SpawnProtectionUntil { get; set; }
+	public bool IsSpawnProtected => SpawnProtectionUntil > 0f;
 
 	// ---- Owner-replicated movement & look state ----
 	[Sync( SyncFlags.Interpolate )] public Angles EyeAngles { get; set; }
@@ -89,11 +91,18 @@ public sealed class HubPlayer : Component
 	private PointLight _bombLight;
 	private GameObject _crownVisual;
 
-	// Local procedural cosmetic & equipment attachments (rebuilt on all clients from synced IDs)
+	// Local procedural cosmetic, shield & equipment attachments (rebuilt on all clients from synced IDs)
 	private GameObject _hatRoot;
 	private string _builtHatId = string.Empty;
 	private GameObject _weaponRoot;
+	private WeaponVisualBuilder.BuiltWeaponRig _weaponRig;
 	private WeaponId _builtWeaponId = (WeaponId)(-1);
+	private string _builtWeaponSkinId = string.Empty;
+	private float _weaponKick;
+	private TimeUntil _muzzleFlashUntil;
+	private GameObject _shieldRoot;
+	private ModelRenderer _shieldRenderer;
+	private PointLight _shieldLight;
 	private GameObject _flashlightGo;
 	private SpotLight _flashlight;
 
@@ -112,6 +121,7 @@ public sealed class HubPlayer : Component
 		_controller = Components.Get<CharacterController>();
 		CacheVisualChildren();
 		EnsureLocalFlashlight();
+		EnsureLocalShieldVisual();
 
 		if ( !IsProxy && !IsBot )
 			Local = this;
@@ -171,6 +181,26 @@ public sealed class HubPlayer : Component
 		_flashlight.Shadows = true;
 	}
 
+	private void EnsureLocalShieldVisual()
+	{
+		_shieldRoot = new GameObject( false, "SpawnShieldVisual" );
+		_shieldRoot.SetParent( GameObject, false );
+		_shieldRoot.NetworkMode = NetworkMode.Never;
+		_shieldRoot.LocalPosition = new Vector3( 0f, 0f, 38f );
+		_shieldRoot.LocalScale = new Vector3( 1.28f, 1.28f, 1.56f );
+
+		_shieldRenderer = _shieldRoot.AddComponent<ModelRenderer>();
+		_shieldRenderer.Model = Model.Sphere;
+		_shieldRenderer.MaterialOverride = _defaultMat;
+		_shieldRenderer.Tint = new Color( 0.16f, 0.88f, 1f, 0.24f );
+		_shieldRenderer.RenderType = ModelRenderer.ShadowRenderType.Off;
+
+		_shieldLight = _shieldRoot.AddComponent<PointLight>();
+		_shieldLight.LightColor = new Color( 0.18f, 0.90f, 1f, 1f );
+		_shieldLight.Radius = 220f;
+		_shieldLight.Shadows = false;
+	}
+
 	protected override void OnUpdate()
 	{
 		if ( Scene.IsEditor )
@@ -188,7 +218,7 @@ public sealed class HubPlayer : Component
 		if ( _builtHatId != EquippedHatId )
 			RebuildHatVisual();
 
-		if ( _builtWeaponId != EquippedWeapon )
+		if ( _builtWeaponId != EquippedWeapon || (EquippedWeapon == WeaponId.PaintBlaster && _builtWeaponSkinId != EquippedSkinId) )
 			RebuildWeaponVisual();
 
 		if ( !IsProxy && !IsBot )
@@ -390,6 +420,8 @@ public sealed class HubPlayer : Component
 			return;
 
 		gm.RequestPlayerAction( GameObject.Id, aimDir );
+		if ( EquippedWeapon != WeaponId.None )
+			BroadcastWeaponFireVisual();
 
 		if ( !IsBot && Scene.Camera.IsValid() )
 		{
@@ -480,6 +512,11 @@ public sealed class HubPlayer : Component
 		{
 			_bodyRenderer.Tint = new Color( 1f, 0.86f, 0.22f, 1f );
 		}
+		else if ( IsSpawnProtected )
+		{
+			var pulse = 0.5f + 0.5f * MathF.Sin( Time.Now * 12f );
+			_bodyRenderer.Tint = Color.Lerp( skinColor, new Color( 0.22f, 0.94f, 1f, 1f ), 0.35f + pulse * 0.35f );
+		}
 		else
 		{
 			_bodyRenderer.Tint = skinColor;
@@ -503,9 +540,26 @@ public sealed class HubPlayer : Component
 
 	private void UpdateStatusVisuals()
 	{
+		var isLocalFirstPerson = !IsProxy && !IsBot && IsFirstPerson;
+
+		if ( _shieldRoot.IsValid() )
+		{
+			var showShield = !IsSpectating && IsSpawnProtected && !isLocalFirstPerson;
+			_shieldRoot.Enabled = showShield;
+			if ( showShield )
+			{
+				var pulse = 0.5f + 0.5f * MathF.Sin( Time.Now * 10f );
+				var s = 1.24f + pulse * 0.08f;
+				_shieldRoot.LocalScale = new Vector3( s, s, s * 1.22f );
+				_shieldRoot.LocalRotation = new Angles( 0f, Time.Now * 90f, 0f ).ToRotation();
+				if ( _shieldRenderer.IsValid() )
+					_shieldRenderer.Tint = new Color( 0.16f, 0.90f, 1f, 0.18f + pulse * 0.14f );
+			}
+		}
+
 		if ( _hatRoot.IsValid() )
 		{
-			var showHat = !IsSpectating && !(!IsProxy && !IsBot && IsFirstPerson) && !HasBomb && !HasCrown;
+			var showHat = !IsSpectating && !isLocalFirstPerson && !HasBomb && !HasCrown;
 			_hatRoot.Enabled = showHat;
 			if ( showHat && EquippedHatId == "hat_halo" )
 			{
@@ -514,13 +568,51 @@ public sealed class HubPlayer : Component
 			}
 		}
 
+		if ( _weaponKick > 0f )
+			_weaponKick = MathF.Max( 0f, _weaponKick - Time.Delta * 5.2f );
+
+		if ( _weaponRig?.MuzzleLight is { } flashLight && flashLight.IsValid() )
+		{
+			flashLight.GameObject.Enabled = !IsSpectating && _muzzleFlashUntil > 0f;
+		}
+
 		if ( _weaponRoot.IsValid() )
 		{
 			var showWep = !IsSpectating && EquippedWeapon != WeaponId.None;
 			_weaponRoot.Enabled = showWep;
 			if ( showWep )
 			{
-				_weaponRoot.LocalRotation = new Angles( EyeAngles.pitch * 0.35f, 0f, 0f ).ToRotation();
+				var isHammer = EquippedWeapon == WeaponId.BumperHammer;
+				var kickPitch = isHammer
+					? MathF.Sin( _weaponKick * MathF.PI ) * 62f
+					: -_weaponKick * 12f;
+				var kickBack = isHammer ? _weaponKick * 8f : -_weaponKick * 6.5f;
+
+				if ( isLocalFirstPerson && Scene.Camera.IsValid() )
+				{
+					// Crisp First-Person Viewmodel anchored to camera with subtle walk bob & recoil!
+					var cam = Scene.Camera;
+					var moveRatio = (SyncVelocity.WithZ( 0f ).Length / 320f).Clamp( 0f, 1f );
+					var bobX = MathF.Sin( Time.Now * 9f ) * 0.9f * moveRatio;
+					var bobZ = MathF.Abs( MathF.Cos( Time.Now * 9f ) ) * 0.8f * moveRatio;
+					var fpForward = (isHammer ? 18f : 15f) + kickBack;
+					var fpRight = isHammer ? 14f : 12.5f;
+					var fpDown = isHammer ? 15f : 11.5f;
+
+					var camRot = cam.WorldRotation;
+					_weaponRoot.WorldPosition = cam.WorldPosition
+						+ camRot.Forward * fpForward
+						+ camRot.Right * (fpRight + bobX)
+						- camRot.Up * (fpDown + bobZ);
+					_weaponRoot.WorldRotation = camRot * new Angles( kickPitch, 0f, 0f ).ToRotation();
+					_weaponRoot.LocalScale = new Vector3( 0.78f );
+				}
+				else
+				{
+					_weaponRoot.LocalPosition = new Vector3( 18f + kickBack, -13f, 46f );
+					_weaponRoot.LocalRotation = new Angles( EyeAngles.pitch * 0.35f + kickPitch, 0f, 0f ).ToRotation();
+					_weaponRoot.LocalScale = Vector3.One;
+				}
 			}
 		}
 
@@ -663,45 +755,25 @@ public sealed class HubPlayer : Component
 	private void RebuildWeaponVisual()
 	{
 		_builtWeaponId = EquippedWeapon;
+		_builtWeaponSkinId = EquippedSkinId;
+		_weaponRig = null;
+
 		if ( _weaponRoot.IsValid() )
 			_weaponRoot.Destroy();
 
 		if ( EquippedWeapon == WeaponId.None )
 			return;
 
-		_weaponRoot = new GameObject( true, "WeaponVisual" );
-		_weaponRoot.SetParent( GameObject, false );
-		_weaponRoot.NetworkMode = NetworkMode.Never;
-		_weaponRoot.LocalPosition = new Vector3( 18f, -13f, 46f );
+		var skinColor = CosmeticsCatalog.GetSkin( EquippedSkinId ).PrimaryColor;
+		_weaponRig = WeaponVisualBuilder.Build( GameObject, EquippedWeapon, skinColor, _defaultMat );
+		_weaponRoot = _weaponRig?.Root;
+	}
 
-		var spec = WeaponCatalog.Get( EquippedWeapon );
-
-		switch ( EquippedWeapon )
-		{
-			case WeaponId.SniperRifle:
-				AddPart( _weaponRoot, Model.Cube, new Vector3( 16, 0, 0 ), new Vector3( 0.95f, 0.12f, 0.14f ), new Color( 0.16f, 0.20f, 0.28f, 1f ) );
-				AddPart( _weaponRoot, Model.Cube, new Vector3( 12, 0, 6 ), new Vector3( 0.34f, 0.09f, 0.09f ), spec.BeamColor );
-				break;
-
-			case WeaponId.PaintBlaster:
-				AddPart( _weaponRoot, Model.Cube, new Vector3( 10, 0, 0 ), new Vector3( 0.56f, 0.18f, 0.18f ), new Color( 0.22f, 0.24f, 0.32f, 1f ) );
-				AddPart( _weaponRoot, Model.Sphere, new Vector3( 10, 0, 8 ), new Vector3( 0.26f ), CosmeticsCatalog.GetSkin( EquippedSkinId ).PrimaryColor );
-				break;
-
-			case WeaponId.LaserRifle:
-				AddPart( _weaponRoot, Model.Cube, new Vector3( 12, 0, 0 ), new Vector3( 0.70f, 0.14f, 0.16f ), new Color( 0.18f, 0.22f, 0.30f, 1f ) );
-				AddPart( _weaponRoot, Model.Cube, new Vector3( 22, 0, 1 ), new Vector3( 0.28f, 0.10f, 0.10f ), spec.BeamColor );
-				break;
-
-			case WeaponId.ChamberPistol:
-				AddPart( _weaponRoot, Model.Cube, new Vector3( 8, 0, 2 ), new Vector3( 0.36f, 0.10f, 0.14f ), new Color( 1f, 0.84f, 0.14f, 1f ) );
-				break;
-
-			case WeaponId.BumperHammer:
-				AddPart( _weaponRoot, Model.Cube, new Vector3( 10, 0, 6 ), new Vector3( 0.10f, 0.10f, 0.72f ), new Color( 0.32f, 0.36f, 0.44f, 1f ) );
-				AddPart( _weaponRoot, Model.Cube, new Vector3( 14, 0, 22 ), new Vector3( 0.46f, 0.62f, 0.34f ), new Color( 0.98f, 0.28f, 0.62f, 1f ) );
-				break;
-		}
+	[Rpc.Broadcast( NetFlags.Unreliable )]
+	public void BroadcastWeaponFireVisual()
+	{
+		_weaponKick = 1.0f;
+		_muzzleFlashUntil = 0.065f;
 	}
 
 	private void AddPart( GameObject parent, Model model, Vector3 localPos, Vector3 scale, Color tint )

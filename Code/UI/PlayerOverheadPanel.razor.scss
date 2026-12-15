@@ -28,6 +28,18 @@ PlayerOverheadPanel {
 		border-color: #fde047;
 	}
 
+	&.is-shield .plate {
+		background-color: rgba(8, 51, 68, 0.92);
+		border-color: #22d3ee;
+	}
+
+	.badge-shield {
+		font-size: 19px;
+		font-weight: 900;
+		color: #67e8f9;
+		letter-spacing: 1.5px;
+	}
+
 	.badge-bomb {
 		font-size: 20px;
 		font-weight: 900;

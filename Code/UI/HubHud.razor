@@ -27,6 +27,8 @@
 	var localWantsPlay = local.IsValid() && local.WantsToPlay;
 	var localHasBomb = local.IsValid() && !localSpectating && local.HasBomb;
 	var localHasCrown = local.IsValid() && !localSpectating && local.HasCrown;
+	var localShielded = local.IsValid() && !localSpectating && local.IsSpawnProtected;
+	var localShieldRem = localShielded ? MathF.Max( 0f, local.SpawnProtectionUntil.Relative ) : 0f;
 	var isRedLight = phase == HubPhase.Playing && gm.ActiveArenaGame == MinigameId.RedLightGreenLight && gm.TrafficLightState == 2 && !localSpectating;
 	var musicMuted = HubAudioManager.Instance?.IsMusicMuted ?? false;
 
@@ -59,6 +61,18 @@
 	else if ( localHasCrown )
 	{
 		<div class="crown-vignette"></div>
+	}
+	else if ( localShielded )
+	{
+		<div class="shield-vignette"></div>
+	}
+
+	@if ( localShielded && !showWardrobe && !showScoreboard )
+	{
+		<div class="shield-pill">
+			<label class="sp-title">SPAWN-SCHUTZ AKTIV · @($"{localShieldRem:0.0}s")</label>
+			<label class="sp-sub">Unverwundbar — Schießen beendet den Schutz sofort</label>
+		</div>
 	}
 
 	@if ( showCrosshair )
@@ -590,7 +604,9 @@
 			hash.Add( local.Ammo );
 			hash.Add( local.HasBomb );
 			hash.Add( local.HasCrown );
+			hash.Add( local.IsSpawnProtected );
 			hash.Add( local.IsFirstPerson );
+			hash.Add( (int)(MathF.Max( 0f, local.SpawnProtectionUntil.Relative ) * 10f) );
 			hash.Add( (int)(MathF.Max( 0f, local.DashCooldownRemaining.Relative ) * 10f) );
 			hash.Add( (int)(MathF.Max( 0f, local.ActionCooldownRemaining.Relative ) * 10f) );
 		}

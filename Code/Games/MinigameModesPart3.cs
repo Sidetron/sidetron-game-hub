@@ -84,7 +84,26 @@ public static class PvpCombatHelper
 		var beamCol = overrideColor ?? spec.BeamColor;
 		gm.BroadcastWorldSfx( spec.SfxPath, muzzle );
 		gm.BroadcastWeaponBeam( muzzle, endPos, beamCol, spec.Id == WeaponId.SniperRifle ? 0.16f : 0.11f );
+
+		// Spawn Protection: deflect shot with cyan shield flash & sound, dealing zero damage/knockback!
+		if ( hitPlayer.IsValid() && IsProtectedFromAttack( gm, hitPlayer, endPos ) )
+		{
+			hitPlayer = null;
+		}
+
 		return new ShotHitResult( muzzle, endPos, hitPlayer, hitTarget );
+	}
+
+	public static bool IsProtectedFromAttack( GameHubManager gm, HubPlayer target, Vector3? impactPos = null )
+	{
+		if ( !target.IsValid() || !target.IsSpawnProtected )
+			return false;
+
+		var fxPos = impactPos ?? (target.WorldPosition + Vector3.Up * 42f);
+		gm.BroadcastWorldSfx( HubAudioManager.SfxVoteClick, fxPos, 1.55f );
+		gm.BroadcastEnergyRing( fxPos, new Color( 0.18f, 0.92f, 1f, 0.95f ), 2.6f );
+		gm.BroadcastPickupSparkle( fxPos, new Color( 0.25f, 0.96f, 1f, 1f ), 5 );
+		return true;
 	}
 }
 
@@ -492,6 +511,8 @@ public sealed class ChaosEventMode : IMinigameMode
 			gm.BroadcastEnergyRing( actor.WorldPosition + aimDir * 55f + Vector3.Up * 40f, spec.BeamColor, 3.8f );
 			foreach ( var t in activePlayers.Where( p => p != actor && p.WorldPosition.Distance( actor.WorldPosition ) <= spec.Range ) )
 			{
+				if ( PvpCombatHelper.IsProtectedFromAttack( gm, t ) )
+					continue;
 				var push = (t.WorldPosition - actor.WorldPosition).WithZ( 0f ).Normal;
 				t.ApplyKnockback( push * spec.Knockback + Vector3.Up * 240f );
 				ApplyChaosDamage( gm, actor, t, spec.Damage );
@@ -536,6 +557,7 @@ public sealed class ChaosEventMode : IMinigameMode
 				p.IsSpectating = false;
 				var sp = ArenaBuilder.Instance.GetSpawnTransform( Random.Shared.Int( 0, 11 ) );
 				p.TeleportTo( sp.Position, sp.Rotation );
+				gm.GrantSpawnProtection( p );
 			}
 		}
 	}
@@ -663,6 +685,8 @@ public sealed class ShrinkingLMSMode : IMinigameMode
 			if ( target == actor ) continue;
 			if ( target.WorldPosition.Distance( actor.WorldPosition ) <= spec.Range )
 			{
+				if ( PvpCombatHelper.IsProtectedFromAttack( gm, target ) )
+					continue;
 				var push = (target.WorldPosition - actor.WorldPosition).WithZ( 0f );
 				push = push.LengthSquared > 0.01f ? push.Normal : aimDir;
 				target.ApplyKnockback( push * spec.Knockback + Vector3.Up * 250f );
@@ -742,7 +766,7 @@ public sealed class OneInTheChamberMode : IMinigameMode
 				.OrderBy( p => p.WorldPosition.Distance( actor.WorldPosition ) )
 				.FirstOrDefault();
 
-			if ( victim.IsValid() )
+			if ( victim.IsValid() && !PvpCombatHelper.IsProtectedFromAttack( gm, victim ) )
 			{
 				actor.Ammo = 1;
 				actor.Eliminations++;
@@ -796,6 +820,7 @@ public sealed class GunGameSprintMode : IMinigameMode
 				p.IsSpectating = false;
 				var sp = ArenaBuilder.Instance.GetSpawnTransform( Random.Shared.Int( 0, 11 ) );
 				p.TeleportTo( sp.Position, sp.Rotation );
+				gm.GrantSpawnProtection( p );
 			}
 		}
 
@@ -821,7 +846,7 @@ public sealed class GunGameSprintMode : IMinigameMode
 				.OrderBy( p => p.WorldPosition.Distance( actor.WorldPosition ) )
 				.FirstOrDefault();
 
-			if ( victim.IsValid() )
+			if ( victim.IsValid() && !PvpCombatHelper.IsProtectedFromAttack( gm, victim ) )
 			{
 				victim.ApplyKnockback( aimDir.WithZ( 0f ).Normal * 420f + Vector3.Up * 180f );
 				ApplyGunGameDamage( gm, actor, victim, 55 );
@@ -904,6 +929,7 @@ public sealed class LaserTagMode : IMinigameMode
 				p.IsSpectating = false;
 				var sp = ArenaBuilder.Instance.GetSpawnTransform( Random.Shared.Int( 0, 11 ) );
 				p.TeleportTo( sp.Position, sp.Rotation );
+				gm.GrantSpawnProtection( p );
 			}
 		}
 
@@ -1011,6 +1037,8 @@ public sealed class BumperArenaMode : IMinigameMode
 			if ( target == actor ) continue;
 			if ( target.WorldPosition.Distance( actor.WorldPosition ) <= 190f )
 			{
+				if ( PvpCombatHelper.IsProtectedFromAttack( gm, target ) )
+					continue;
 				var push = (target.WorldPosition - actor.WorldPosition).WithZ( 0f );
 				push = push.LengthSquared > 0.01f ? push.Normal : aimDir;
 				target.ApplyKnockback( push * 920f + Vector3.Up * 300f );

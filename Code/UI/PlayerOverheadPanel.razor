@@ -16,11 +16,17 @@
 	var bombRem = gm.IsValid() ? MathF.Max( 0f, gm.BombTimer.Relative ) : 0f;
 	var fuseTotal = gm.IsValid() ? MathF.Max( 1f, gm.CurrentFuseDuration ) : 16f;
 	var pct = ((bombRem / fuseTotal) * 100f).Clamp( 0f, 100f );
+	var shieldRem = MathF.Max( 0f, player.SpawnProtectionUntil.Relative );
+	var shielded = player.IsSpawnProtected;
 }
 
-<root class="@(player.HasBomb ? "is-bomb" : "") @(player.HasCrown ? "is-crown" : "")">
+<root class="@(player.HasBomb ? "is-bomb" : "") @(player.HasCrown ? "is-crown" : "") @(shielded ? "is-shield" : "")">
 	<div class="plate">
-		@if ( player.HasBomb )
+		@if ( shielded )
+		{
+			<label class="badge-shield">SCHILD · @($"{shieldRem:0.0}s")</label>
+		}
+		else if ( player.HasBomb )
 		{
 			<label class="badge-bomb">BOMBE · @($"{bombRem:0.0}s")</label>
 			<div class="mini-fuse"><div class="mini-fill" style="width: @($"{pct:0.#}%");"></div></div>
@@ -61,16 +67,20 @@
 		var bombTenths = player.HasBomb && gm.IsValid()
 			? (int)(MathF.Max( 0f, gm.BombTimer.Relative ) * 10f)
 			: 0;
+		var shieldTenths = player.IsSpawnProtected
+			? (int)(MathF.Max( 0f, player.SpawnProtectionUntil.Relative ) * 10f)
+			: 0;
 
-		return HashCode.Combine(
-			player.IsSpectating,
-			player.HasBomb,
-			player.HasCrown,
-			player.HasFinishedRace,
-			player.Health,
-			player.PlayerName,
-			player.IsBot,
-			bombTenths
-		);
+		var hash = new HashCode();
+		hash.Add( player.IsSpectating );
+		hash.Add( player.HasBomb );
+		hash.Add( player.HasCrown );
+		hash.Add( player.HasFinishedRace );
+		hash.Add( player.Health );
+		hash.Add( player.PlayerName );
+		hash.Add( player.IsBot );
+		hash.Add( bombTenths );
+		hash.Add( shieldTenths );
+		return hash.ToHashCode();
 	}
 }

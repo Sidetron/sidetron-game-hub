@@ -39,6 +39,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	[Property, Group( "Timing (Seconds)" )] public float RoundOverDuration { get; set; } = 4.0f;
 	[Property, Group( "Timing (Seconds)" )] public float GameOverDuration { get; set; } = 6.5f;
 	[Property, Group( "Timing (Seconds)" )] public float TournamentOverDuration { get; set; } = 12.0f;
+	[Property, Group( "Timing (Seconds)" ), Title( "Spawn-Schutz in Waffenspielen (s)" )] public float WeaponSpawnProtectionDuration { get; set; } = 3.0f;
 
 	// ---- Synchronized Hub & Championship State ----
 	[Sync( SyncFlags.FromHost )] public HubPhase Phase { get; set; } = HubPhase.Waiting;
@@ -489,6 +490,14 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 			Phase = HubPhase.Playing;
 			var activePlayers = GetAliveRoundPlayers();
 			_currentMode?.OnRoundStart( this, activePlayers );
+
+			var isWeaponGame = activePlayers.Any( p => p.EquippedWeapon != WeaponId.None ) || ActiveGame == MinigameId.ChaosEvent;
+			if ( isWeaponGame && WeaponSpawnProtectionDuration > 0f )
+			{
+				var startDur = MathF.Min( WeaponSpawnProtectionDuration, 2.5f );
+				foreach ( var p in activePlayers )
+					GrantSpawnProtection( p, startDur );
+			}
 		}
 	}
 
@@ -711,6 +720,19 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 			SetBanner( reasonBanner, 2.0f );
 	}
 
+	public void GrantSpawnProtection( HubPlayer player, float duration = -1f )
+	{
+		if ( !Networking.IsHost || !player.IsValid() )
+			return;
+
+		var dur = duration > 0f ? duration : WeaponSpawnProtectionDuration;
+		if ( dur <= 0f )
+			return;
+
+		player.SpawnProtectionUntil = dur;
+		BroadcastEnergyRing( player.WorldPosition + Vector3.Up * 38f, new Color( 0.16f, 0.90f, 1f, 0.9f ), 3.4f );
+	}
+
 	private static void ResetPlayerRoundEquipment( HubPlayer p )
 	{
 		p.EquippedWeapon = WeaponId.None;
@@ -722,6 +744,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		p.HasFinishedRace = false;
 		p.SpeedMultiplier = 1.0f;
 		p.GravityMultiplier = 1.0f;
+		p.SpawnProtectionUntil = 0f;
 	}
 
 	public void SetBanner( string text, float duration )
@@ -1018,6 +1041,10 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		var actor = active.FirstOrDefault( p => p.GameObject.Id == actorId );
 		if ( !actor.IsValid() )
 			return;
+
+		// Fair PvP: attacking while spawn-protected ends your own shield immediately
+		if ( actor.IsSpawnProtected )
+			actor.SpawnProtectionUntil = 0f;
 
 		_currentMode.OnPlayerAction( this, actor, aimDir, active );
 	}
