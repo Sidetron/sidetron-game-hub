@@ -136,6 +136,10 @@ if [[ "${INSTALL_PANEL}" == true ]]; then
 
   read -rp "Zeitzone [Europe/Berlin]: " TIMEZONE_INPUT
   TIMEZONE="${TIMEZONE_INPUT:-Europe/Berlin}"
+  if [[ ! -f "/usr/share/zoneinfo/${TIMEZONE}" ]]; then
+    log_warn "Ungültige Zeitzone erkannt — verwende automatisch 'Europe/Berlin'."
+    TIMEZONE="Europe/Berlin"
+  fi
 fi
 
 # ==============================================================================
@@ -206,13 +210,18 @@ GRANT ALL PRIVILEGES ON panel.* TO 'pterodactyl'@'127.0.0.1' WITH GRANT OPTION;
 FLUSH PRIVILEGES;
 SQL
 
-  # .env & Composer Dependencies
+  # .env & Composer Dependencies (repariert auch evtl. fehlerhafte APP_TIMEZONE aus einem vorherigen Lauf)
   cp -n .env.example .env
+  sed -i "s|^APP_TIMEZONE=.*|APP_TIMEZONE=${TIMEZONE}|" "${PANEL_DIR}/.env"
+  rm -f "${PANEL_DIR}/bootstrap/cache/config.php"
+
   log_info "Installiere PHP-Abhängigkeiten über Composer (kann 1–2 Minuten dauern)..."
   COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction
 
-  log_info "Generiere APP_KEY..."
-  php artisan key:generate --force
+  if ! grep -qE '^APP_KEY=base64:.+' "${PANEL_DIR}/.env"; then
+    log_info "Generiere APP_KEY..."
+    php artisan key:generate --force
+  fi
 
   PANEL_URL="http://${PANEL_FQDN}"
   if [[ "${USE_SSL}" =~ ^[jJyY]$ ]]; then
@@ -230,14 +239,17 @@ SQL
     --redis-host="127.0.0.1" \
     --redis-pass="null" \
     --redis-port="6379" \
-    --settings-ui=true
+    --settings-ui=true \
+    --telemetry=false \
+    --no-interaction
 
   php artisan p:environment:database \
     --host="127.0.0.1" \
     --port="3306" \
     --database="panel" \
     --username="pterodactyl" \
-    --password="${DB_PASS}"
+    --password="${DB_PASS}" \
+    --no-interaction
 
   log_info "Führe Datenbank-Migration & Seeding aus..."
   php artisan migrate --seed --force
@@ -249,7 +261,8 @@ SQL
     --name-first="${ADMIN_FIRST}" \
     --name-last="${ADMIN_LAST}" \
     --password="${ADMIN_PASS}" \
-    --admin=1
+    --admin=1 \
+    --no-interaction || log_warn "Admin-Benutzer existiert eventuell bereits — fahre fort."
 
   chown -R www-data:www-data "${PANEL_DIR}"/*
 
