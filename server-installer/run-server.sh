@@ -8,6 +8,21 @@ export COLUMNS=120
 export LINES=40
 stty rows 40 cols 120 2>/dev/null || true
 
+# Pull the game from GitHub (fixes "detected dubious ownership" and stuck --ff-only pulls).
+# Takes effect from the NEXT start, since this script is already running from the old state.
+PROJECT_DIR=/home/container/projects/sidetron-game-hub
+if [ "${AUTO_UPDATE:-1}" = "1" ] && command -v git >/dev/null 2>&1 && [ -d "${PROJECT_DIR}/.git" ]; then
+  git config --global --add safe.directory '*' 2>/dev/null || true
+  if git -C "${PROJECT_DIR}" fetch --depth 1 origin && git -C "${PROJECT_DIR}" reset --hard FETCH_HEAD; then
+    echo "[Sidetron s&box] Game-Stand: $(git -C "${PROJECT_DIR}" log -1 --format='%h %s')"
+  else
+    echo '[WARN] Git-Update fehlgeschlagen, nutze vorhandenen Stand.'
+  fi
+fi
+if [ ! -f "${PROJECT_DIR}/Assets/scenes/hub.scene_c" ]; then
+  echo '[WARN] Assets/scenes/hub.scene_c fehlt im Projekt — der Server kann die Startszene nicht laden!'
+fi
+
 # Steamworks SDK Symlink (laut offizieller Facepunch s&box Doku erforderlich)
 mkdir -p "${HOME}/.steam/sdk64" "${HOME}/.steam/sdk32"
 if [ -f /home/container/steamcmd/linux64/steamclient.so ]; then
