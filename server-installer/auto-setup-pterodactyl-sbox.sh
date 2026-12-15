@@ -239,7 +239,7 @@ if (!$nest) {
     echo "[ OK ] Vorhandenes Nest 's&box' wird genutzt (ID {$nest->id}).\n";
 }
 
-// 6. s&box Egg importieren (falls noch nicht vorhanden)
+// 6. s&box Egg importieren oder aktualisieren
 $egg = Egg::query()->where('name', 'Sidetron s&box Dedicated Server')->first();
 if (!$egg) {
     /** @var EggImporterService $importer */
@@ -248,7 +248,15 @@ if (!$egg) {
     $egg = $importer->handle($uploaded, $nest->id);
     echo "[ OK ] Egg '{$egg->name}' importiert (ID {$egg->id}).\n";
 } else {
-    echo "[ OK ] Vorhandenes Egg '{$egg->name}' wird genutzt (ID {$egg->id}).\n";
+    $eggJson = json_decode(file_get_contents($eggPath), true);
+    if (is_array($eggJson) && !empty($eggJson['scripts']['installation']['script'])) {
+        $egg->script_install = $eggJson['scripts']['installation']['script'];
+        if (!empty($eggJson['description'])) {
+            $egg->description = $eggJson['description'];
+        }
+        $egg->save();
+    }
+    echo "[ OK ] Vorhandenes Egg '{$egg->name}' aktualisiert (ID {$egg->id}).\n";
 }
 
 } catch (\Throwable $e) {
