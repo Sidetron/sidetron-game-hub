@@ -33,47 +33,30 @@ Wähle im Menü **`[1] Komplett-Installation`** und gib deine Domain (oder Serve
 
 ---
 
-## Schritt 2: Node anlegen & Wings verbinden
+## Schritt 2: Node, Wings, Ports, s&box Egg & Server vollautomatisch einrichten (1 Befehl!)
 
-1. Öffne dein neues Panel im Browser (`https://deine-domain.de` oder `http://<SERVER-IP>`) und melde dich mit deinem Admin-Account an.
-2. Klicke oben rechts auf das **Zahnrad-Symbol (Admin)** → links auf **Locations** → **Create New** (z. B. Short Code: `DE`, Description: `Root Server`).
-3. Klicke links auf **Nodes** → **Create New**:
-   - **Name**: `DE-Root-1`
-   - **Location**: `DE`
-   - **FQDN**: deine Panel-Domain oder Server-IP
-   - **Communicate Over SSL**: `Use SSL Connection` (falls HTTPS aktiv) oder `Use HTTP Connection` (falls nur IP)
-   - **Total Memory / Disk Space**: RAM & Speicher deines Root-Servers eintragen
-   - **Daemon Port**: `8080`
-4. Öffne deine neue Node → Tab **Configuration** → klicke unten rechts auf **Generate Token**.
-5. Kopiere den angezeigten `cd /etc/pterodactyl && sudo wings configure ...`-Befehl, führe ihn auf deinem Root-Server in SSH aus und starte Wings dauerhaft:
-   ```bash
-   sudo systemctl enable --now wings
-   ```
-   *(Im Panel sollte die Node jetzt ein grünes Herz-Symbol zeigen!)*
-6. Gehe in deiner Node auf den Tab **Allocation**:
-   - **IP Address**: Deine Root-Server-IP (nicht `127.0.0.1`!)
-   - **Ports**: `27015, 27016` (oder gleich `27015-27025`) → **Submit**.
+Du musst nichts manuell im Panel zusammenklicken — starte einfach diesen **einen Befehl** auf deinem Root-Server:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Sidetron/sidetron-game-hub/main/server-installer/auto-setup-pterodactyl-sbox.sh && sudo bash auto-setup-pterodactyl-sbox.sh
+```
+
+Das Skript richtet in ca. 10 Sekunden komplett automatisch ein:
+- **Location** (`DE` / `Sidetron Root Server`)
+- **Node** (`DE-Root-1`) mit automatisch erkanntem RAM, Festplattenspeicher & IP/Domain
+- **Wings-Konfiguration** (`/etc/pterodactyl/config.yml`) & automatischer Start von `wings.service`
+- **Allocations** (`Ports 27015–27025`)
+- **Nest `s&box`** + Import des **`Sidetron s&box Dedicated Server` Eggs**
+- Deinen fertigen **`Sidetron Game Hub`** Dedicated Server (Port `27015` + Query `27016`), der sofort SteamCMD (`App ID 1892930`) + das Spiel herunterlädt und automatisch startet!
 
 ---
 
-## Schritt 3: s&box Egg importieren & Server starten
+## (Optional) Manuelle Einrichtung im Panel
 
-1. Im Admin-Bereich links auf **Nests** klicken → oben rechts **Import Egg**.
-2. Wähle die Datei **`egg-sidetron-sbox-server.json`** aus (liegt auf deinem PC im Repo unter `server-installer/` und auch auf dem Server unter `/root/egg-sidetron-sbox-server.json`).
-3. Als **Associated Nest** z. B. `Source Engine` (oder ein neues Nest `s&box`) wählen → **Import**.
-4. Links auf **Servers** → **Create New**:
-   - **Server Name**: `Sidetron Game Hub`
-   - **Default Allocation**: `<SERVER-IP>:27015`
-   - **Additional Allocations**: `<SERVER-IP>:27016` *(wichtig für den Steam Query Port!)*
-   - **Memory**: mind. `4096` MB (empfohlen `6144` MB), **Disk Space**: `15360` MB
-   - **Nest / Egg**: dein importiertes **`Sidetron s&box Dedicated Server`** Egg
-   - **Startup-Variablen**:
-     - `GAME_IDENT`:
-       - **Empfohlen (nach Veröffentlichung auf sbox.game):** Dein sbox.game Package-Ident, z. B. `sidetron.sidetron_game_hub` *(oder zum schnellen Testen erst mal `facepunch.sandbox facepunch.flatgrass`)*
-       - **Oder lokal ohne sbox.game-Upload:** Lade deinen Projektordner per SFTP (`Port 2022`) nach `/projects/sidetron-game-hub/` hoch und setze `GAME_IDENT` auf `projects/sidetron-game-hub/sidetron_game_hub.sbproj`!
-     - `SERVER_NAME`: `Sidetron Game Hub | 18 Minigames`
-     - `QUERY_PORT`: `27016`
-5. Auf **Create Server** klicken — Pterodactyl lädt automatisch den s&box Dedicated Server (**Steam App ID `1892930`**) herunter. Sobald die Installation fertig ist, klicke auf **Start**!
+Falls du später weitere Nodes oder Server manuell anlegen möchtest:
+1. Panel öffnen → Zahnrad oben rechts (**Admin**) → **Locations** → **Nodes** → **Allocations** (`27015`, `27016`).
+2. Unter **Nests** → **Import Egg** die Datei `egg-sidetron-sbox-server.json` hochladen.
+3. Unter **Servers** → **Create New** neuen Server erstellen (mind. `4096` MB RAM, Primary `27015`, Additional `27016`).
 
 ---
 

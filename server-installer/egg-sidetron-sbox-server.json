@@ -4,10 +4,10 @@
     "version": "PTDL_v2",
     "update_url": null
   },
-  "exported_at": "2026-12-15T16:00:00+01:00",
+  "exported_at": "2026-12-15T17:00:00+01:00",
   "name": "Sidetron s&box Dedicated Server",
   "author": "Sidetron",
-  "description": "Installiert und startet den offiziellen s&box Dedicated Server (Steam App ID 1892930) unter Linux via Wine/SteamCMD fuer Sidetron Game Hub oder beliebige s&box Games.",
+  "description": "Installiert und startet den offiziellen s&box Dedicated Server (Steam App ID 1892930) unter Linux via Wine/SteamCMD inkl. automatischem Download von Sidetron Game Hub.",
   "features": [
     "steam_disk_space"
   ],
@@ -25,7 +25,7 @@
   },
   "scripts": {
     "installation": {
-      "script": "#!/bin/bash\nset -e\n\necho '[Sidetron s&box] Installiere Abhaengigkeiten & SteamCMD...'\napt-get update -y\napt-get install -y curl tar ca-certificates lib32gcc-s1\n\nmkdir -p /mnt/server/steamcmd /mnt/server/projects\ncd /mnt/server/steamcmd\ncurl -sqL 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz' | tar -xzf -\n\nBETA_FLAG=\"\"\nif [ -n \"${STEAM_BRANCH}\" ] && [ \"${STEAM_BRANCH}\" != \"public\" ]; then\n  BETA_FLAG=\"-beta ${STEAM_BRANCH}\"\nfi\n\necho '[Sidetron s&box] Lade s&box Dedicated Server (App ID 1892930, Windows Depot)...'\n/mnt/server/steamcmd/steamcmd.sh \\\n  +@sSteamCmdForcePlatformType windows \\\n  +force_install_dir /mnt/server \\\n  +login anonymous \\\n  +app_update 1892930 ${BETA_FLAG} validate \\\n  +quit\n\ncat > /mnt/server/start-sidetron-sbox.sh <<'LAUNCHER'\n#!/usr/bin/env bash\nset -euo pipefail\ncd /home/container\n\nexport WINEDEBUG=-all\nexport WINEPREFIX=/home/container/.wine\nexport WINEARCH=win64\n\nif [ \"${AUTO_UPDATE:-1}\" = \"1\" ] && [ -x /home/container/steamcmd/steamcmd.sh ]; then\n  echo '[Sidetron s&box] Pruefe auf s&box Server-Updates (App ID 1892930)...'\n  BETA_FLAG=\"\"\n  if [ -n \"${STEAM_BRANCH:-}\" ] && [ \"${STEAM_BRANCH}\" != \"public\" ]; then\n    BETA_FLAG=\"-beta ${STEAM_BRANCH}\"\n  fi\n  /home/container/steamcmd/steamcmd.sh \\\n    +@sSteamCmdForcePlatformType windows \\\n    +force_install_dir /home/container \\\n    +login anonymous \\\n    +app_update 1892930 ${BETA_FLAG} \\\n    +quit || echo '[WARN] SteamCMD Update fehlgeschlagen, starte bestehende Version...'\nfi\n\nif [ ! -f /home/container/sbox-server.exe ]; then\n  echo '[FEHLER] sbox-server.exe wurde nicht gefunden! Bitte fuehre im Panel Reinstall aus.'\n  exit 1\nfi\n\nARGS=(\n  +hostname \"${SERVER_NAME:-Sidetron Game Hub}\"\n  +game ${GAME_IDENT:-facepunch.sandbox}\n  +port \"${SERVER_PORT:-27015}\"\n  +net_query_port \"${QUERY_PORT:-27016}\"\n)\n\nif [ -n \"${STEAM_TOKEN:-}\" ]; then\n  ARGS+=(+net_game_server_token \"${STEAM_TOKEN}\")\nfi\n\nif [ -n \"${EXTRA_ARGS:-}\" ]; then\n  # shellcheck disable=SC2206\n  ARGS+=(${EXTRA_ARGS})\nfi\n\necho \"[Sidetron s&box] Starte sbox-server.exe ${ARGS[*]}\"\nWINE_BIN=\"$(command -v wine64 || command -v wine)\"\n\nif command -v xvfb-run >/dev/null 2>&1; then\n  exec xvfb-run --auto-servernum --server-args='-screen 0 1024x768x24' \"${WINE_BIN}\" /home/container/sbox-server.exe \"${ARGS[@]}\"\nelse\n  exec \"${WINE_BIN}\" /home/container/sbox-server.exe \"${ARGS[@]}\"\nfi\nLAUNCHER\n\nchmod +x /mnt/server/start-sidetron-sbox.sh\necho '[Sidetron s&box] Installation abgeschlossen!'\n",
+      "script": "#!/bin/bash\nset -e\n\necho '[Sidetron s&box] Installiere Abhaengigkeiten & SteamCMD...'\napt-get update -y\napt-get install -y curl tar ca-certificates git lib32gcc-s1\n\nmkdir -p /mnt/server/steamcmd /mnt/server/projects\ncd /mnt/server/steamcmd\ncurl -sqL 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz' | tar -xzf -\n\nBETA_FLAG=\"\"\nif [ -n \"${STEAM_BRANCH}\" ] && [ \"${STEAM_BRANCH}\" != \"public\" ]; then\n  BETA_FLAG=\"-beta ${STEAM_BRANCH}\"\nfi\n\necho '[Sidetron s&box] Lade s&box Dedicated Server (App ID 1892930, Windows Depot)...'\n/mnt/server/steamcmd/steamcmd.sh \\\n  +@sSteamCmdForcePlatformType windows \\\n  +force_install_dir /mnt/server \\\n  +login anonymous \\\n  +app_update 1892930 ${BETA_FLAG} validate \\\n  +quit\n\nif [ -n \"${GAME_REPO_URL}\" ]; then\n  echo \"[Sidetron s&box] Synchronisiere Sidetron Game Hub aus ${GAME_REPO_URL}...\"\n  if [ -d /mnt/server/projects/sidetron-game-hub/.git ]; then\n    git -C /mnt/server/projects/sidetron-game-hub pull --ff-only || true\n  else\n    rm -rf /mnt/server/projects/sidetron-game-hub\n    git clone --depth 1 \"${GAME_REPO_URL}\" /mnt/server/projects/sidetron-game-hub || true\n  fi\nfi\n\ncat > /mnt/server/start-sidetron-sbox.sh <<'LAUNCHER'\n#!/usr/bin/env bash\nset -euo pipefail\ncd /home/container\n\nexport WINEDEBUG=-all\nexport WINEPREFIX=/home/container/.wine\nexport WINEARCH=win64\n\nif [ \"${AUTO_UPDATE:-1}\" = \"1\" ]; then\n  if [ -x /home/container/steamcmd/steamcmd.sh ]; then\n    echo '[Sidetron s&box] Pruefe auf s&box Server-Updates (App ID 1892930)...'\n    BETA_FLAG=\"\"\n    if [ -n \"${STEAM_BRANCH:-}\" ] && [ \"${STEAM_BRANCH}\" != \"public\" ]; then\n      BETA_FLAG=\"-beta ${STEAM_BRANCH}\"\n    fi\n    /home/container/steamcmd/steamcmd.sh \\\n      +@sSteamCmdForcePlatformType windows \\\n      +force_install_dir /home/container \\\n      +login anonymous \\\n      +app_update 1892930 ${BETA_FLAG} \\\n      +quit || echo '[WARN] SteamCMD Update fehlgeschlagen, starte bestehende Version...'\n  fi\n  if command -v git >/dev/null 2>&1 && [ -d /home/container/projects/sidetron-game-hub/.git ]; then\n    echo '[Sidetron s&box] Pruefe auf Sidetron Game Hub Updates...'\n    git -C /home/container/projects/sidetron-game-hub pull --ff-only || true\n  fi\nfi\n\nif [ ! -f /home/container/sbox-server.exe ]; then\n  echo '[FEHLER] sbox-server.exe wurde nicht gefunden! Bitte fuehre im Panel Reinstall aus.'\n  exit 1\nfi\n\nARGS=(\n  +hostname \"${SERVER_NAME:-Sidetron Game Hub}\"\n  +game ${GAME_IDENT:-projects/sidetron-game-hub/sidetron_game_hub.sbproj}\n  +port \"${SERVER_PORT:-27015}\"\n  +net_query_port \"${QUERY_PORT:-27016}\"\n)\n\nif [ -n \"${STEAM_TOKEN:-}\" ]; then\n  ARGS+=(+net_game_server_token \"${STEAM_TOKEN}\")\nfi\n\nif [ -n \"${EXTRA_ARGS:-}\" ]; then\n  # shellcheck disable=SC2206\n  ARGS+=(${EXTRA_ARGS})\nfi\n\necho \"[Sidetron s&box] Starte sbox-server.exe ${ARGS[*]}\"\nWINE_BIN=\"$(command -v wine64 || command -v wine)\"\n\nif command -v xvfb-run >/dev/null 2>&1; then\n  exec xvfb-run --auto-servernum --server-args='-screen 0 1024x768x24' \"${WINE_BIN}\" /home/container/sbox-server.exe \"${ARGS[@]}\"\nelse\n  exec \"${WINE_BIN}\" /home/container/sbox-server.exe \"${ARGS[@]}\"\nfi\nLAUNCHER\n\nchmod +x /mnt/server/start-sidetron-sbox.sh\necho '[Sidetron s&box] Installation abgeschlossen!'\n",
       "container": "ghcr.io/pterodactyl/installers:debian",
       "entrypoint": "bash"
     }
@@ -33,12 +33,22 @@
   "variables": [
     {
       "name": "Game Ident / Lokales Projekt",
-      "description": "sbox.game Package-Ident (z. B. sidetron.sidetron_game_hub oder facepunch.sandbox facepunch.flatgrass) ODER Pfad zu einer hochgeladenen .sbproj-Datei (z. B. projects/sidetron-game-hub/sidetron_game_hub.sbproj).",
+      "description": "Pfad zur lokalen .sbproj-Datei (Standard: projects/sidetron-game-hub/sidetron_game_hub.sbproj) ODER ein veroeffentlichtes sbox.game Package (z. B. sidetron.sidetron_game_hub oder facepunch.sandbox facepunch.flatgrass).",
       "env_variable": "GAME_IDENT",
-      "default_value": "sidetron.sidetron_game_hub",
+      "default_value": "projects/sidetron-game-hub/sidetron_game_hub.sbproj",
       "user_viewable": true,
       "user_editable": true,
       "rules": "required|string|max:200",
+      "field_type": "text"
+    },
+    {
+      "name": "GitHub Repo fuer Game-Dateien",
+      "description": "Oeffentliches Git-Repo, das automatisch nach projects/sidetron-game-hub geklont & aktualisiert wird (leer lassen fuer reine sbox.game Packages).",
+      "env_variable": "GAME_REPO_URL",
+      "default_value": "https://github.com/Sidetron/sidetron-game-hub.git",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "nullable|string|max:250",
       "field_type": "text"
     },
     {
@@ -53,7 +63,7 @@
     },
     {
       "name": "Query Port (UDP)",
-      "description": "Zweiter zugewiesener UDP-Port fuer Steam-Serverabfragen (Standard: 27016). Muss als zusaetzliche Allocation im Panel zugewiesen sein.",
+      "description": "Zweiter zugewiesener UDP-Port fuer Steam-Serverabfragen (Standard: 27016).",
       "env_variable": "QUERY_PORT",
       "default_value": "27016",
       "user_viewable": true,
@@ -63,7 +73,7 @@
     },
     {
       "name": "Auto-Update bei Serverstart",
-      "description": "1 = s&box Dedicated Server (App ID 1892930) bei jedem Start automatisch ueber SteamCMD aktualisieren, 0 = deaktiviert.",
+      "description": "1 = s&box Dedicated Server & Game-Repo bei jedem Start automatisch aktualisieren, 0 = deaktiviert.",
       "env_variable": "AUTO_UPDATE",
       "default_value": "1",
       "user_viewable": true,
@@ -83,7 +93,7 @@
     },
     {
       "name": "Steam Game Server Token (GSLT)",
-      "description": "Optionaler Token von steamcommunity.com/dev/managegameservers, damit dein Server bei Neustarts immer dieselbe Steam-ID behaelt.",
+      "description": "Optionaler Token von steamcommunity.com/dev/managegameservers, damit dein Server immer dieselbe Steam-ID behaelt.",
       "env_variable": "STEAM_TOKEN",
       "default_value": "",
       "user_viewable": true,
@@ -93,7 +103,7 @@
     },
     {
       "name": "Zusaetzliche Start-Parameter",
-      "description": "Optionale weitere s&box Konsolen-Parameter (z. B. +maxplayers 16).",
+      "description": "Optionale weitere s&box Konsolen-Parameter.",
       "env_variable": "EXTRA_ARGS",
       "default_value": "",
       "user_viewable": true,
