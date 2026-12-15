@@ -1,0 +1,72 @@
+@using Sandbox;
+@using Sandbox.UI;
+@using SidetronGameHub;
+@inherits PanelComponent
+@namespace SidetronGameHub.UI
+
+@{
+	var player = Components.GetInAncestorsOrSelf<HubPlayer>();
+	if ( !player.IsValid() || player.IsSpectating )
+		return;
+
+	if ( !player.IsProxy && !player.IsBot )
+		return;
+
+	var gm = GameHubManager.Instance;
+	var bombRem = gm.IsValid() ? MathF.Max( 0f, gm.BombTimer.Relative ) : 0f;
+	var fuseTotal = gm.IsValid() ? MathF.Max( 1f, gm.CurrentFuseDuration ) : 16f;
+	var pct = ((bombRem / fuseTotal) * 100f).Clamp( 0f, 100f );
+}
+
+<root class="@(player.HasBomb ? "is-bomb" : "") @(player.HasCrown ? "is-crown" : "")">
+	<div class="plate">
+		@if ( player.HasBomb )
+		{
+			<label class="badge-bomb">BOMBE · @($"{bombRem:0.0}s")</label>
+			<div class="mini-fuse"><div class="mini-fill" style="width: @($"{pct:0.#}%");"></div></div>
+		}
+		else if ( player.HasCrown )
+		{
+			<label class="badge-crown">KRONE</label>
+		}
+		else if ( player.HasFinishedRace )
+		{
+			<label class="badge-finish">ZIEL!</label>
+		}
+
+		<div class="name-row">
+			<label class="name">@player.PlayerName</label>
+			@if ( player.IsBot )
+			{
+				<label class="tag">BOT</label>
+			}
+		</div>
+	</div>
+</root>
+
+@code
+{
+	protected override int BuildHash()
+	{
+		var player = Components.GetInAncestorsOrSelf<HubPlayer>();
+		var gm = GameHubManager.Instance;
+
+		if ( !player.IsValid() )
+			return 0;
+
+		var bombTenths = player.HasBomb && gm.IsValid()
+			? (int)(MathF.Max( 0f, gm.BombTimer.Relative ) * 10f)
+			: 0;
+
+		return HashCode.Combine(
+			player.IsSpectating,
+			player.HasBomb,
+			player.HasCrown,
+			player.HasFinishedRace,
+			player.PlayerName,
+			player.IsBot,
+			player.IsProxy,
+			bombTenths
+		);
+	}
+}

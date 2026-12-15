@@ -1,0 +1,25 @@
+# Auto-generated code editor files
+.vs/*
+.vscode/*
+*.csproj
+obj
+bin
+Properties/*
+Code/obj/*
+Code/Properties/*
+Code/.vs/*
+*launchSettings.json
+*.sln
+*.slnx
+*idea
+
+# Auto-generated s&box asset cache
+.sbox/*
+*.generated.*
+*.*_c
+!*.shader_c
+*.los
+*.vpk
+
+# Exported / standalone games
+Exports/

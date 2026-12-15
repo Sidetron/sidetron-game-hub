@@ -1,0 +1,59 @@
+{
+  "Title": "Sidetron Game Hub",
+  "Type": "game",
+  "Org": "local",
+  "Ident": "sidetron_game_hub",
+  "Schema": 1,
+  "IncludeSourceFiles": false,
+  "Resources": null,
+  "PublishUsedAssetsOnly": true,
+  "PackageReferences": [],
+  "EditorReferences": null,
+  "Mounts": null,
+  "IsStandaloneOnly": false,
+  "Metadata": {
+    "MaxPlayers": 16,
+    "MinPlayers": 1,
+    "TickRate": 50,
+    "GameNetworkType": "Multiplayer",
+    "MapSelect": "Unrestricted",
+    "MapList": [],
+    "RankType": "None",
+    "PerMapRanking": false,
+    "LeaderboardType": "None",
+    "Physics": {
+      "SubSteps": 2,
+      "TimeScale": 1,
+      "Gravity": "0,0,-800",
+      "AirDensity": 1.2,
+      "SleepingEnabled": true,
+      "SimulationMode": "Continuous",
+      "PositionIterations": 2,
+      "VelocityIterations": 8,
+      "SoftBodyIterations": 1,
+      "SoftBodySubsteps": 1
+    },
+    "Compiler": {
+      "RootNamespace": "SidetronGameHub",
+      "DefineConstants": "SANDBOX;ADDON;DEBUG",
+      "NoWarn": "1701;1702;1591;",
+      "WarningsAsErrors": "",
+      "ReleaseMode": "Release",
+      "AssemblyReferences": [],
+      "IgnoreFolders": [],
+      "DistinctAssemblyReferences": []
+    },
+    "GameCategory": "Party",
+    "ControlModes": {
+      "Keyboard": true,
+      "Gamepad": true
+    },
+    "Summary": "Sidetron Game Hub — 10 multiplayer party minigames in one championship hub with voting, global scoreboard, and lobby spectating.",
+    "Description": "Vote between 10 fast-paced multiplayer minigames, compete across 5-minute multi-round blocks, climb the global scoreboard, or spectate from the lobby until the next round.",
+    "ReplaceTags": "party minigames hub multiplayer arcade championship",
+    "Public": false,
+    "CsProjName": "",
+    "LaunchMode": "Normal",
+    "StartupScene": "scenes/hub.scene"
+  }
+}

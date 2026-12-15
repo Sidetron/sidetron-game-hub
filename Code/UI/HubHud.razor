@@ -1,0 +1,487 @@
+@using Sandbox;
+@using Sandbox.UI;
+@using SidetronGameHub;
+@inherits PanelComponent
+@namespace SidetronGameHub.UI
+
+@{
+	var gm = GameHubManager.Instance;
+	if ( !gm.IsValid() )
+		return;
+
+	var local = HubPlayer.Local;
+	var isHost = Networking.IsHost;
+	var showScoreboard = Input.Down( "Score" );
+	var phase = gm.Phase;
+	var allPlayers = gm.GetAllPlayers();
+	var topThree = allPlayers.Take( 3 ).ToList();
+
+	var activeInfo = MinigameCatalog.Get( gm.ActiveGame != MinigameId.None ? gm.ActiveGame : gm.ActiveArenaGame );
+	var blockSec = MathF.Max( 0f, gm.GameBlockTimer.Relative );
+	var blockMin = (int)(blockSec / 60f);
+	var blockRem = (int)(blockSec % 60f);
+
+	var localHasBomb = local.IsValid() && !local.IsSpectating && local.HasBomb;
+	var localSpectating = local.IsValid() && local.IsSpectating;
+	var localWantsPlay = local.IsValid() && local.WantsToPlay;
+
+	var dashRem = local.IsValid() ? MathF.Max( 0f, local.DashCooldownRemaining.Relative ) : 0f;
+	var dashTotal = local.IsValid() ? MathF.Max( 0.1f, local.DashCooldown ) : 3.2f;
+	var dashPct = ((1f - dashRem / dashTotal) * 100f).Clamp( 0f, 100f );
+	var dashReady = dashRem <= 0.01f;
+
+	var actRem = local.IsValid() ? MathF.Max( 0f, local.ActionCooldownRemaining.Relative ) : 0f;
+	var actTotal = local.IsValid() ? MathF.Max( 0.1f, local.ActionCooldown ) : 1.15f;
+	var actPct = ((1f - actRem / actTotal) * 100f).Clamp( 0f, 100f );
+	var actReady = actRem <= 0.01f;
+}
+
+<root class="@(localHasBomb ? "has-bomb" : "")">
+
+	@if ( localHasBomb )
+	{
+		<div class="bomb-vignette"></div>
+	}
+
+	@* Top-Left Brand + Match Progress Pill *@
+	<div class="top-bar">
+		<div class="hub-pill">
+			<label class="brand">SIDETRON GAME HUB</label>
+			<div class="sep"></div>
+			<label class="season">SAISON #@gm.TournamentNumber</label>
+			<div class="sep"></div>
+			<label class="progress">SPIEL @(Math.Min( gm.GamesCompletedInCycle + (gm.ActiveGame != MinigameId.None ? 1 : 0), MinigameCatalog.All.Count )) / @MinigameCatalog.All.Count</label>
+			@if ( gm.ActiveGame != MinigameId.None )
+			{
+				<div class="sep"></div>
+				<label class="game-name" style="color: @activeInfo.AccentHex;">@activeInfo.Title.ToUpperInvariant()</label>
+				<div class="sep"></div>
+				<label class="round-tag">RUNDE @gm.CurrentRoundNumber</label>
+				<div class="sep"></div>
+				<label class="block-timer">@($"{blockMin:00}:{blockRem:00}")</label>
+			}
+		</div>
+
+		@* Live Objective Bar during active minigame *@
+		@if ( phase == HubPhase.RoundPlaying )
+		{
+			@if ( gm.ActiveArenaGame == MinigameId.ColorPanic )
+			{
+				var cIdx = gm.TargetColorIndex.Clamp( 0, ArenaBuilder.PanicColorNames.Length - 1 );
+				var cHex = ArenaBuilder.PanicColorHex[cIdx];
+				var cName = ArenaBuilder.PanicColorNames[cIdx];
+				<div class="objective-card color-panic" style="border-color: @cHex;">
+					<div class="color-swatch" style="background-color: @cHex;"></div>
+					<div class="obj-texts">
+						<label class="obj-main">@gm.LiveObjectiveText</label>
+						<label class="obj-sub">@gm.LiveSubText</label>
+					</div>
+				</div>
+			}
+			else if ( gm.ActiveArenaGame == MinigameId.RedLightGreenLight )
+			{
+				var lightClass = gm.TrafficLightState switch { 1 => "light-yellow", 2 => "light-red", _ => "light-green" };
+				<div class="objective-card traffic @lightClass">
+					<div class="traffic-dot"></div>
+					<div class="obj-texts">
+						<label class="obj-main">@gm.LiveObjectiveText</label>
+						<label class="obj-sub">@gm.LiveSubText</label>
+					</div>
+				</div>
+			}
+			else if ( gm.ActiveArenaGame == MinigameId.BombTag )
+			{
+				var bRem = MathF.Max( 0f, gm.BombTimer.Relative );
+				var bPct = ((bRem / MathF.Max( 1f, gm.CurrentFuseDuration )) * 100f).Clamp( 0f, 100f );
+				<div class="objective-card bomb-bar @(bRem <= 5f ? "danger" : "")">
+					<div class="obj-texts">
+						<label class="obj-main">@(localHasBomb ? "DU HAST DIE BOMBE! KLATSCH JEMANDEN AB!" : gm.LiveObjectiveText)</label>
+						<div class="fuse-track">
+							<div class="fuse-fill" style="width: @($"{bPct:0.#}%");"></div>
+						</div>
+					</div>
+					<label class="fuse-clock">@($"{bRem:0.0}s")</label>
+				</div>
+			}
+			else
+			{
+				<div class="objective-card" style="border-color: @activeInfo.AccentHex;">
+					<div class="obj-texts">
+						<label class="obj-main">@gm.LiveObjectiveText</label>
+						<label class="obj-sub">@gm.LiveSubText</label>
+					</div>
+				</div>
+			}
+		}
+	</div>
+
+	@* Top-Right Compact Global Top-3 Leaderboard *@
+	<div class="mini-leaderboard">
+		<div class="mini-title">GLOBAL TOP 3</div>
+		@for ( var i = 0; i < topThree.Count; i++ )
+		{
+			var p = topThree[i];
+			<div class="mini-row @(p == local ? "is-self" : "")">
+				<label class="mini-rank">#@(i + 1)</label>
+				<div class="mini-dot" style="background-color: @p.PlayerColor.Hex;"></div>
+				<label class="mini-name">@p.PlayerName</label>
+				<label class="mini-pts">@p.GlobalPoints</label>
+			</div>
+		}
+	</div>
+
+	@* Center Stage Overlays *@
+	<div class="center-stage">
+		@if ( phase == HubPhase.LobbyWaiting )
+		{
+			<div class="lobby-card interactive">
+				<div class="lobby-title">SIDETRON GAME HUB</div>
+				<div class="lobby-sub">10 Multiplayer Party Minigames · 5 Min pro Spiel · Globale Meisterschaft</div>
+
+				<div class="lobby-stats">
+					<div class="stat-chip">Spieler bereit: @gm.ReadyPlayerCount / @gm.MinPlayersToStart benötigt</div>
+					<div class="stat-chip">Gesamt in Lobby: @gm.TotalPlayerCount</div>
+				</div>
+
+				@if ( local.IsValid() )
+				{
+					<div class="mode-row">
+						<div class="btn @(localWantsPlay ? "active-green" : "secondary")" onclick="@(() => gm.RequestSetWantsToPlay( local.GameObject.Id, true ))">
+							Nächste Runde mitspielen
+						</div>
+						<div class="btn @(!localWantsPlay ? "active-amber" : "secondary")" onclick="@(() => gm.RequestSetWantsToPlay( local.GameObject.Id, false ))">
+							Nur zuschauen (Spectate)
+						</div>
+					</div>
+				}
+
+				@if ( isHost )
+				{
+					<div class="host-row">
+						<div class="btn primary" onclick="@(() => gm.RequestAddBot())">+ Übungs-Bot</div>
+						@if ( gm.BotCount > 0 )
+						{
+							<div class="btn secondary" onclick="@(() => gm.RequestRemoveBot())">- Bot entfernen</div>
+						}
+					</div>
+				}
+
+				<div class="lobby-tip">Tipp: Mit 2+ Teilnehmern startet automatisch das Minigame-Voting! Halte TAB für das globale Scoreboard.</div>
+			</div>
+		}
+		else if ( phase == HubPhase.GameVoting )
+		{
+			var options = gm.GetVoteOptions();
+			var voteSec = (int)MathF.Ceiling( MathF.Max( 0f, gm.PhaseTimer.Relative ) );
+			<div class="vote-modal interactive">
+				<div class="vote-header">
+					<div class="vote-title-group">
+						<label class="vote-eyebrow">SIDETRON GAME HUB · SPIEL @(gm.GamesCompletedInCycle + 1) VON @MinigameCatalog.All.Count</label>
+						<label class="vote-title">WÄHLE DAS NÄCHSTE MINIGAME!</label>
+					</div>
+					<div class="vote-timer">@($"{Math.Max( 0, voteSec )}s")</div>
+				</div>
+
+				<div class="vote-grid">
+					@foreach ( var gameId in options )
+					{
+						var info = MinigameCatalog.Get( gameId );
+						var votes = gm.GetVotesForGame( gameId );
+						var selected = local.IsValid() && local.VotedGame == gameId;
+						var capturedId = (int)gameId;
+
+						<div class="vote-card @(selected ? "selected" : "")" style="border-color: @(selected ? info.AccentHex : "rgba(148,163,184,0.28)");" onclick="@(() => { if ( local.IsValid() ) gm.RequestVote( local.GameObject.Id, capturedId ); })">
+							<div class="vc-top">
+								<label class="vc-cat" style="color: @info.AccentHex;">@info.Category</label>
+								<div class="vc-votes">@votes @(votes == 1 ? "Stimme" : "Stimmen")</div>
+							</div>
+							<label class="vc-title">@info.Title</label>
+							<label class="vc-desc">@info.Description</label>
+							@if ( selected )
+							{
+								<div class="vc-picked" style="background-color: @info.AccentHex;">DEINE WAHL</div>
+							}
+						</div>
+					}
+				</div>
+
+				<div class="vote-footer">
+					@if ( local.IsValid() )
+					{
+						<div class="btn @(localWantsPlay ? "active-green" : "active-amber")" onclick="@(() => gm.RequestSetWantsToPlay( local.GameObject.Id, !localWantsPlay ))">
+							@(localWantsPlay ? "Status: Ich spiele mit (Klick für Zuschauen)" : "Status: Ich schaue zu (Klick zum Beitreten)")
+						</div>
+					}
+					@if ( isHost )
+					{
+						<div class="host-mini">
+							<div class="btn secondary" onclick="@(() => gm.RequestAddBot())">+ Bot</div>
+							@if ( gm.BotCount > 0 )
+							{
+								<div class="btn secondary" onclick="@(() => gm.RequestRemoveBot())">- Bot</div>
+							}
+						</div>
+					}
+				</div>
+			</div>
+		}
+		else if ( phase == HubPhase.RoundCountdown )
+		{
+			var sec = (int)MathF.Ceiling( MathF.Max( 0f, gm.PhaseTimer.Relative ) );
+			<div class="countdown-box">
+				<label class="cd-game" style="color: @activeInfo.AccentHex;">@activeInfo.Title.ToUpperInvariant() · RUNDE @gm.CurrentRoundNumber</label>
+				<label class="cd-num">@Math.Max( 1, sec )</label>
+				<label class="cd-tip">@activeInfo.Tip</label>
+			</div>
+		}
+		else if ( phase == HubPhase.RoundOver )
+		{
+			var nextIn = MathF.Max( 0f, gm.PhaseTimer.Relative );
+			var endingBlock = gm.GameBlockTimer <= 0f;
+			<div class="result-card">
+				<label class="res-eyebrow">RUNDENSIEGER · @activeInfo.Title.ToUpperInvariant()</label>
+				<label class="res-name">@gm.RoundWinnerName</label>
+				<label class="res-sub">
+					@(endingBlock ? $"5-Minuten-Block vorbei! Spiel-Auswertung in {nextIn:0.0}s" : $"Nächste Runde in {nextIn:0.0}s · Block-Restzeit {blockMin:00}:{blockRem:00}")
+				</label>
+			</div>
+		}
+		else if ( phase == HubPhase.GameOver )
+		{
+			var nextIn = MathF.Max( 0f, gm.PhaseTimer.Relative );
+			<div class="result-card game-over">
+				<label class="res-eyebrow">SPIELBLOCK BEENDET · @activeInfo.Title.ToUpperInvariant()</label>
+				<label class="res-name">@gm.GameChampionName</label>
+				<label class="res-bonus">+300 SPIEL-CHAMPION BONUS!</label>
+				<label class="res-sub">Fortschritt: @gm.GamesCompletedInCycle / @MinigameCatalog.All.Count Spiele · Weiter in @($"{nextIn:0.0}s")</label>
+			</div>
+		}
+		else if ( phase == HubPhase.TournamentOver )
+		{
+			var nextIn = MathF.Max( 0f, gm.PhaseTimer.Relative );
+			<div class="tournament-card">
+				<label class="t-eyebrow">ALLE 10 SPIELE ABSOLVIERT · SAISON #@gm.TournamentNumber</label>
+				<label class="t-title">SIDETRON CHAMPION</label>
+				<label class="t-winner">@gm.TournamentChampionName</label>
+				<div class="t-standings">
+					@for ( var i = 0; i < Math.Min( 5, allPlayers.Count ); i++ )
+					{
+						var p = allPlayers[i];
+						<div class="t-row">
+							<label class="t-rank">#@(i + 1)</label>
+							<label class="t-name">@p.PlayerName</label>
+							<label class="t-pts">@p.GlobalPoints Pkt (@p.GameWins Spielsiege)</label>
+						</div>
+					}
+				</div>
+				<label class="t-next">Neue 10-Spiele-Meisterschaft startet in @($"{nextIn:0.0}s")...</label>
+			</div>
+		}
+		else if ( !string.IsNullOrEmpty( gm.BannerText ) && gm.BannerTimer > 0f )
+		{
+			<div class="event-banner">@gm.BannerText</div>
+		}
+	</div>
+
+	@* Bottom HUD: Spectator Banner OR Action/Dash Meters + Controls *@
+	<div class="bottom-bar">
+		@if ( localSpectating )
+		{
+			<div class="spectator-bar">
+				<label class="spec-text">
+					@(localWantsPlay ? "ZUSCHAUER-MODUS · Du trittst in der nächsten Runde automatisch bei!" : "ZUSCHAUER-MODUS · Du schaust nur zu (nicht für nächste Runde angemeldet)")
+				</label>
+				<label class="spec-hint">Drücke F zum Umschalten</label>
+			</div>
+		}
+		else if ( local.IsValid() && phase == HubPhase.RoundPlaying )
+		{
+			<div class="abilities-row">
+				<div class="ability-card @(dashReady ? "ready" : "")">
+					<div class="ab-head">
+						<label class="ab-key">SHIFT</label>
+						<label class="ab-label">DASH</label>
+						<label class="ab-val">@(dashReady ? "BEREIT" : $"{dashRem:0.0}s")</label>
+					</div>
+					<div class="ab-track"><div class="ab-fill dash" style="width: @($"{dashPct:0.#}%");"></div></div>
+				</div>
+
+				<div class="ability-card @(actReady ? "ready" : "")">
+					<div class="ab-head">
+						<label class="ab-key">LMB</label>
+						<label class="ab-label">AKTION</label>
+						<label class="ab-val">@(actReady ? "BEREIT" : $"{actRem:0.0}s")</label>
+					</div>
+					<div class="ab-track"><div class="ab-fill action" style="width: @($"{actPct:0.#}%");"></div></div>
+				</div>
+			</div>
+		}
+
+		<div class="controls-strip">
+			<div class="ctrl"><label class="k">WASD</label><label>Laufen</label></div>
+			<div class="ctrl"><label class="k">SPACE</label><label>Springen</label></div>
+			<div class="ctrl"><label class="k">SHIFT</label><label>Dash</label></div>
+			<div class="ctrl"><label class="k">LMB</label><label>Tag/Schubser</label></div>
+			<div class="ctrl"><label class="k">C</label><label>Kamera (@(local.IsValid() && local.IsFirstPerson ? "1P" : "3P"))</label></div>
+			<div class="ctrl"><label class="k">F</label><label>@(localWantsPlay ? "Zuschauen" : "Beitreten")</label></div>
+			<div class="ctrl"><label class="k">TAB</label><label>Scoreboard</label></div>
+		</div>
+	</div>
+
+	@* Global Scoreboard Overlay (TAB) *@
+	@if ( showScoreboard )
+	{
+		<div class="scoreboard-backdrop">
+			<div class="scoreboard-panel">
+				<div class="sb-header">
+					<div class="sb-title-col">
+						<label class="sb-title">SIDETRON GAME HUB — GLOBALES SCOREBOARD</label>
+						<label class="sb-sub">Saison #@gm.TournamentNumber · @gm.GamesCompletedInCycle / @MinigameCatalog.All.Count Spiele abgeschlossen</label>
+					</div>
+					@if ( gm.ActiveGame != MinigameId.None )
+					{
+						<div class="sb-clock">@activeInfo.Title · @($"{blockMin:00}:{blockRem:00}")</div>
+					}
+				</div>
+
+				@* 10-Game Playlist Tracker *@
+				<div class="playlist-strip">
+					@foreach ( var info in MinigameCatalog.All )
+					{
+						var played = gm.IsGamePlayed( info.Id );
+						var active = gm.ActiveGame == info.Id;
+						<div class="pl-chip @(active ? "is-active" : (played ? "is-played" : ""))">
+							<label>@info.Title</label>
+						</div>
+					}
+				</div>
+
+				@* Global Player Rankings Table *@
+				<div class="sb-table">
+					<div class="sb-row sb-head">
+						<div class="c-rank">#</div>
+						<div class="c-name">SPIELER</div>
+						<div class="c-status">STATUS</div>
+						<div class="c-game">SPIEL-PKT</div>
+						<div class="c-wins">SIEGE</div>
+						<div class="c-global">GLOBAL</div>
+					</div>
+
+					@for ( var i = 0; i < allPlayers.Count; i++ )
+					{
+						var p = allPlayers[i];
+						var statusLabel = p.IsInRound && !p.IsSpectating
+							? "IM SPIEL"
+							: (p.WantsToPlay ? "NÄCHSTE RUNDE" : "ZUSCHAUER");
+						var statusCls = p.IsInRound && !p.IsSpectating
+							? "st-active"
+							: (p.WantsToPlay ? "st-next" : "st-spec");
+
+						<div class="sb-row @(p == local ? "is-self" : "") @(i == 0 ? "is-leader" : "")">
+							<div class="c-rank">#@(i + 1)</div>
+							<div class="c-name">
+								<div class="c-dot" style="background-color: @p.PlayerColor.Hex;"></div>
+								<label>@p.PlayerName</label>
+								@if ( p.IsBot )
+								{
+									<div class="bot-chip">BOT</div>
+								}
+							</div>
+							<div class="c-status"><label class="@statusCls">@statusLabel</label></div>
+							<div class="c-game">@p.CurrentGamePoints</div>
+							<div class="c-wins">@p.GameWins / @p.RoundWins</div>
+							<div class="c-global">@p.GlobalPoints</div>
+						</div>
+					}
+				</div>
+
+				@* Bottom Action Row (Player Toggle + Host Admin Controls) *@
+				<div class="sb-footer">
+					@if ( local.IsValid() )
+					{
+						<div class="btn @(localWantsPlay ? "active-green" : "active-amber")" onclick="@(() => gm.RequestSetWantsToPlay( local.GameObject.Id, !localWantsPlay ))">
+							@(localWantsPlay ? "Nächste Runde: BEITRETEN" : "Modus: NUR ZUSCHAUEN")
+						</div>
+					}
+
+					@if ( isHost )
+					{
+						<div class="host-admin">
+							<div class="btn primary" onclick="@(() => gm.RequestAddBot())">+ Bot</div>
+							@if ( gm.BotCount > 0 )
+							{
+								<div class="btn secondary" onclick="@(() => gm.RequestRemoveBot())">- Bot</div>
+							}
+							<div class="btn danger" onclick="@(() => gm.RequestSkipToNextVote())">Nächstes Spiel / Vote</div>
+						</div>
+					}
+				</div>
+			</div>
+		</div>
+	}
+
+</root>
+
+@code
+{
+	protected override int BuildHash()
+	{
+		var gm = GameHubManager.Instance;
+		var local = HubPlayer.Local;
+		var showScoreboard = Input.Down( "Score" );
+
+		var hash = new HashCode();
+		hash.Add( showScoreboard );
+
+		if ( gm.IsValid() )
+		{
+			hash.Add( gm.Phase );
+			hash.Add( gm.ActiveGame );
+			hash.Add( gm.ActiveArenaGame );
+			hash.Add( gm.TournamentNumber );
+			hash.Add( gm.GamesCompletedInCycle );
+			hash.Add( gm.CurrentRoundNumber );
+			hash.Add( gm.PlayedGamesBitmask );
+			hash.Add( gm.ReadyPlayerCount );
+			hash.Add( gm.TotalPlayerCount );
+			hash.Add( gm.BotCount );
+			hash.Add( gm.LiveObjectiveText );
+			hash.Add( gm.LiveSubText );
+			hash.Add( gm.BannerText );
+			hash.Add( gm.BannerTimer > 0f );
+			hash.Add( gm.RoundWinnerName );
+			hash.Add( gm.GameChampionName );
+			hash.Add( gm.TournamentChampionName );
+			hash.Add( gm.TargetColorIndex );
+			hash.Add( gm.TrafficLightState );
+			hash.Add( gm.VoteOption1 );
+			hash.Add( gm.VoteOption2 );
+			hash.Add( gm.VoteOption3 );
+			hash.Add( gm.VoteOption4 );
+			hash.Add( (int)MathF.Max( 0f, gm.GameBlockTimer.Relative ) );
+			hash.Add( (int)(MathF.Max( 0f, gm.PhaseTimer.Relative ) * 5f) );
+			hash.Add( (int)(MathF.Max( 0f, gm.BombTimer.Relative ) * 10f) );
+
+			foreach ( var p in gm.GetAllPlayers() )
+			{
+				hash.Add( p.GameObject.Id );
+				hash.Add( p.GlobalPoints );
+				hash.Add( p.CurrentGamePoints );
+				hash.Add( p.IsSpectating );
+				hash.Add( p.WantsToPlay );
+				hash.Add( p.VotedGame );
+			}
+		}
+
+		if ( local.IsValid() )
+		{
+			hash.Add( local.HasBomb );
+			hash.Add( local.HasCrown );
+			hash.Add( local.IsFirstPerson );
+			hash.Add( (int)(MathF.Max( 0f, local.DashCooldownRemaining.Relative ) * 10f) );
+			hash.Add( (int)(MathF.Max( 0f, local.ActionCooldownRemaining.Relative ) * 10f) );
+		}
+
+		return hash.ToHashCode();
+	}
+}
