@@ -465,6 +465,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 			RoundWinnerName = winner.PlayerName;
 			SetBanner( $"RUNDENSIEG: {winner.PlayerName} (+{winBonus} Pkt)!", RoundOverDuration );
 			BroadcastBurstFx( winner.WorldPosition + Vector3.Up * 75f, new Color( 1f, 0.86f, 0.18f, 1f ), new Color( 0.2f, 0.85f, 1f, 0.6f ), 4.2f, shake: false );
+			BroadcastConfetti( winner.WorldPosition + Vector3.Up * 85f, 28 );
 		}
 		else
 		{
@@ -517,6 +518,9 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		PhaseTimer = GameOverDuration;
 		var info = MinigameCatalog.Get( ActiveGame );
 		SetBanner( $"{info.Title} BEENDET! CHAMPION: {GameChampionName} (+300)", GameOverDuration );
+		BroadcastConfetti( new Vector3( 0, 0, 140 ), 34 );
+		BroadcastConfetti( new Vector3( 220, 140, 120 ), 24 );
+		BroadcastConfetti( new Vector3( -220, -140, 120 ), 24 );
 	}
 
 	private void TickGameOver( List<HubPlayer> all, List<HubPlayer> ready )
@@ -563,6 +567,9 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		PhaseTimer = TournamentOverDuration;
 		RespawnPlayers( all );
 		SetBanner( $"MEISTERSCHAFT #{TournamentNumber} SIEGER: {TournamentChampionName}!", TournamentOverDuration );
+		BroadcastConfetti( new Vector3( 0, 0, 150 ), 42 );
+		BroadcastConfetti( new Vector3( -200, 120, 140 ), 30 );
+		BroadcastConfetti( new Vector3( 200, -120, 140 ), 30 );
 	}
 
 	private void TickTournamentOver( List<HubPlayer> all )
@@ -613,6 +620,8 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		player.HasBomb = false;
 		player.HasCrown = false;
 		player.SpeedMultiplier = 1.0f;
+
+		BroadcastUiSfx( HubAudioManager.SfxEliminate );
 
 		if ( !string.IsNullOrEmpty( reasonBanner ) )
 			SetBanner( reasonBanner, 2.0f );
@@ -937,6 +946,36 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		fx.SecondaryColor = secondary;
 		fx.MaxScale = maxScale;
 		fx.ShakeCamera = shake;
+	}
+
+	[Rpc.Broadcast( NetFlags.Unreliable )]
+	public void BroadcastWorldSfx( string soundPath, Vector3 position, float pitch = 1.0f )
+	{
+		HubAudioManager.PlayWorld( soundPath, position, pitch );
+	}
+
+	[Rpc.Broadcast( NetFlags.Unreliable )]
+	public void BroadcastUiSfx( string soundPath, float pitch = 1.0f )
+	{
+		HubAudioManager.PlayUi( soundPath, pitch );
+	}
+
+	[Rpc.Broadcast( NetFlags.Unreliable )]
+	public void BroadcastConfetti( Vector3 position, int count = 26 )
+	{
+		HubVfx.SpawnConfetti( Scene, position, count );
+	}
+
+	[Rpc.Broadcast( NetFlags.Unreliable )]
+	public void BroadcastEnergyRing( Vector3 position, Color color, float maxScale = 4.2f )
+	{
+		HubVfx.SpawnEnergyRing( Scene, position, color, maxScale );
+	}
+
+	[Rpc.Broadcast( NetFlags.Unreliable )]
+	public void BroadcastPickupSparkle( Vector3 position, Color color, int count = 10 )
+	{
+		HubVfx.SpawnPickupSparkle( Scene, position, color, count );
 	}
 
 	// ---- Developer Console Commands (Host) ----

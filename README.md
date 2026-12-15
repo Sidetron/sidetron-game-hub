@@ -19,6 +19,10 @@
 - **Warte-Lobby — Beitreten oder Zuschauen:** Spieler können jederzeit (Taste **`F`** oder per Klick im Lobby-/Scoreboard-Menü) zwischen **„Nächste Runde beitreten“** und **„Nur zuschauen (Spectate)“** wechseln. Späteinsteiger schauen automatisch bis zur nächsten Runde zu.
 - **5-Minuten-Spielblöcke mit mehreren Runden:** Jedes gewählte Spiel läuft **5 Minuten** (`300s`) lang über mehrere Runden. Danach gibt es den **+300 Spiel-Champion-Bonus** und es folgt das nächste Voting.
 - **Globales Scoreboard & 10-Spiele-Meisterschaft:** Jede Runde & jedes Spiel bringt **Globale Punkte**. Nach allen **10 Spielen** wird der **Sidetron Champion** gekürt und automatisch eine neue 10-Spiele-Saison gestartet!
+- **Musik, Sound-Effekte & visuelle Effekte (VFX):**
+  - Eigene **Lobby-Groove-** und **Action-Musik-Loops** mit automatischem Crossfade, **Sieges-Fanfare** und **Stummschaltung per Taste `M`** (oder im Scoreboard).
+  - **15 Sound-Effekte**: Countdown, GO-Horn, immer schnelleres Bomben-Ticken, Explosionen, Sprung, Dash, Jump-Pad-Boing, Schubser, Münz- & Diamant-Chimes, Ampel-Signale, UI-Klicks und Eliminierung.
+  - **Prozedurale 3D-Effekte**: Konfetti-Feuerwerk bei Siegen, leuchtende Dash-Spuren, Energieringe bei Jump Pads & Treffern, Münz-/Diamant-Funken, Bomben-Zündschnur-Funken, Lava-Glutpartikel und Bildschirm-Vignetten.
 - **KI-Übungs-Bots für alle 10 Spiele:** Host kann jederzeit Bots hinzufügen (`+ Übungs-Bot` oder Konsole `hub_addbot`), um auch alleine sofort alle 10 Spiele testen zu können.
 
 ## Steuerung
@@ -31,6 +35,7 @@
 | `Linksklick` | Primär-Aktion (Abklatschen / Schubsen / Krone klauen) |
 | `C` | Kamera wechseln (Third-Person / First-Person) |
 | `F` | Umschalten: **Nächste Runde beitreten** ↔ **Zuschauen** |
+| `M` | **Musik ein / aus** |
 | `TAB` (halten) | **Globales Scoreboard**, 10-Spiele-Fortschritt & Host-Steuerung |
 
 ## Host-Konsolenbefehle

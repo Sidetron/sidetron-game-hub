@@ -72,6 +72,9 @@ public sealed class HubJumpPad : Component
 			var dir = toCenter.LengthSquared > 1f ? toCenter.Normal : Vector3.Forward;
 			player.LaunchFromPad( dir * ForwardBoost + Vector3.Up * LaunchSpeed );
 			_pulseAnim = 1f;
+
+			HubAudioManager.PlayWorld( HubAudioManager.SfxJumpPad, WorldPosition );
+			HubVfx.SpawnEnergyRing( Scene, WorldPosition + Vector3.Up * 14f, new Color( 0.12f, 0.94f, 1f, 1f ), 3.8f, 0.42f );
 		}
 	}
 }

@@ -88,6 +88,8 @@ public sealed class HubPlayer : Component
 	private Vector3 _dashDirection;
 	private float _spectatorYaw;
 	private bool _lastSpectating;
+	private TimeSince _nextDashPuff;
+	private TimeSince _nextAmbientSpark;
 
 	protected override void OnStart()
 	{
@@ -240,11 +242,18 @@ public sealed class HubPlayer : Component
 			_dashDirection = wishDir.LengthSquared > 0.01f ? wishDir.Normal : forwardFallback;
 			_dashTimeRemaining = DashDuration;
 			DashCooldownRemaining = DashCooldown;
+			BroadcastDashFx();
 
 			if ( !IsBot && Scene.Camera.IsValid() )
 			{
-				Scene.Camera.AddPunch( -_dashDirection, 3.2f, 12f, 0.18f, 3.5f );
+				Scene.Camera.AddPunch( -_dashDirection, 3.2f, 12f, 0.18f, 4.0f );
 			}
+		}
+
+		if ( IsDashing && _nextDashPuff >= 0.045f )
+		{
+			_nextDashPuff = 0f;
+			BroadcastDashTrailPuff();
 		}
 
 		var speed = BaseMoveSpeed * SpeedMultiplier.Clamp( 0.5f, 1.8f );
@@ -439,6 +448,12 @@ public sealed class HubPlayer : Component
 					_bombLight.LightColor = Color.Lerp( new Color( 1f, 0.15f, 0.05f, 1f ), new Color( 1f, 0.8f, 0.15f, 1f ), pulse );
 					_bombLight.Radius = 240f + pulse * 140f;
 				}
+
+				if ( _nextAmbientSpark >= 0.09f )
+				{
+					_nextAmbientSpark = 0f;
+					HubVfx.SpawnFloatingSpark( Scene, _bombVisual.WorldPosition + Vector3.Up * 16f, new Color( 1f, 0.85f, 0.18f, 1f ), 110f );
+				}
 			}
 		}
 
@@ -450,6 +465,12 @@ public sealed class HubPlayer : Component
 			{
 				_crownVisual.LocalPosition = new Vector3( 0f, 0f, 88f + MathF.Sin( Time.Now * 5f ) * 4f );
 				_crownVisual.LocalRotation = new Angles( 0f, Time.Now * 120f, 0f ).ToRotation();
+
+				if ( _nextAmbientSpark >= 0.16f )
+				{
+					_nextAmbientSpark = 0f;
+					HubVfx.SpawnFloatingSpark( Scene, _crownVisual.WorldPosition + Vector3.Up * 8f, new Color( 1f, 0.9f, 0.25f, 1f ), 75f );
+				}
 			}
 		}
 	}
@@ -510,5 +531,20 @@ public sealed class HubPlayer : Component
 	{
 		if ( _animHelper.IsValid() )
 			_animHelper.TriggerJump();
+
+		HubAudioManager.PlayWorld( HubAudioManager.SfxJump, WorldPosition );
+	}
+
+	[Rpc.Broadcast( NetFlags.Unreliable | NetFlags.OwnerOnly )]
+	private void BroadcastDashFx()
+	{
+		HubAudioManager.PlayWorld( HubAudioManager.SfxDash, WorldPosition );
+		HubVfx.SpawnEnergyRing( Scene, WorldPosition + Vector3.Up * 32f, new Color( 0.22f, 0.88f, 1f, 0.85f ), 2.6f, 0.28f );
+	}
+
+	[Rpc.Broadcast( NetFlags.Unreliable | NetFlags.OwnerOnly )]
+	private void BroadcastDashTrailPuff()
+	{
+		HubVfx.SpawnDashPuff( Scene, WorldPosition + Vector3.Up * 34f, HasBomb ? new Color( 1f, 0.42f, 0.14f, 0.85f ) : new Color( 0.22f, 0.88f, 1f, 0.82f ) );
 	}
 }

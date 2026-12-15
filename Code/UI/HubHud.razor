@@ -21,9 +21,12 @@
 	var blockMin = (int)(blockSec / 60f);
 	var blockRem = (int)(blockSec % 60f);
 
-	var localHasBomb = local.IsValid() && !local.IsSpectating && local.HasBomb;
 	var localSpectating = local.IsValid() && local.IsSpectating;
 	var localWantsPlay = local.IsValid() && local.WantsToPlay;
+	var localHasBomb = local.IsValid() && !localSpectating && local.HasBomb;
+	var localHasCrown = local.IsValid() && !localSpectating && local.HasCrown;
+	var isRedLight = phase == HubPhase.RoundPlaying && gm.ActiveArenaGame == MinigameId.RedLightGreenLight && gm.TrafficLightState == 2 && !localSpectating;
+	var musicMuted = HubAudioManager.Instance?.IsMusicMuted ?? false;
 
 	var dashRem = local.IsValid() ? MathF.Max( 0f, local.DashCooldownRemaining.Relative ) : 0f;
 	var dashTotal = local.IsValid() ? MathF.Max( 0.1f, local.DashCooldown ) : 3.2f;
@@ -41,6 +44,14 @@
 	@if ( localHasBomb )
 	{
 		<div class="bomb-vignette"></div>
+	}
+	else if ( isRedLight )
+	{
+		<div class="red-light-vignette"></div>
+	}
+	else if ( localHasCrown )
+	{
+		<div class="crown-vignette"></div>
 	}
 
 	@* Top-Left Brand + Match Progress Pill *@
@@ -190,7 +201,7 @@
 						var selected = local.IsValid() && local.VotedGame == gameId;
 						var capturedId = (int)gameId;
 
-						<div class="vote-card @(selected ? "selected" : "")" style="border-color: @(selected ? info.AccentHex : "rgba(148,163,184,0.28)");" onclick="@(() => { if ( local.IsValid() ) gm.RequestVote( local.GameObject.Id, capturedId ); })">
+						<div class="vote-card @(selected ? "selected" : "")" style="border-color: @(selected ? info.AccentHex : "rgba(148,163,184,0.28)");" onclick="@(() => { HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick ); if ( local.IsValid() ) gm.RequestVote( local.GameObject.Id, capturedId ); })">
 							<div class="vc-top">
 								<label class="vc-cat" style="color: @info.AccentHex;">@info.Category</label>
 								<div class="vc-votes">@votes @(votes == 1 ? "Stimme" : "Stimmen")</div>
@@ -324,6 +335,7 @@
 			<div class="ctrl"><label class="k">LMB</label><label>Tag/Schubser</label></div>
 			<div class="ctrl"><label class="k">C</label><label>Kamera (@(local.IsValid() && local.IsFirstPerson ? "1P" : "3P"))</label></div>
 			<div class="ctrl"><label class="k">F</label><label>@(localWantsPlay ? "Zuschauen" : "Beitreten")</label></div>
+			<div class="ctrl"><label class="k">M</label><label>@(musicMuted ? "Musik: AUS" : "Musik: AN")</label></div>
 			<div class="ctrl"><label class="k">TAB</label><label>Scoreboard</label></div>
 		</div>
 	</div>
@@ -395,24 +407,29 @@
 					}
 				</div>
 
-				@* Bottom Action Row (Player Toggle + Host Admin Controls) *@
+				@* Bottom Action Row (Player Toggle + Music + Host Admin Controls) *@
 				<div class="sb-footer">
-					@if ( local.IsValid() )
-					{
-						<div class="btn @(localWantsPlay ? "active-green" : "active-amber")" onclick="@(() => gm.RequestSetWantsToPlay( local.GameObject.Id, !localWantsPlay ))">
-							@(localWantsPlay ? "Nächste Runde: BEITRETEN" : "Modus: NUR ZUSCHAUEN")
+					<div class="host-admin">
+						@if ( local.IsValid() )
+						{
+							<div class="btn @(localWantsPlay ? "active-green" : "active-amber")" onclick="@(() => { HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick ); gm.RequestSetWantsToPlay( local.GameObject.Id, !localWantsPlay ); })">
+								@(localWantsPlay ? "Nächste Runde: BEITRETEN" : "Modus: NUR ZUSCHAUEN")
+							</div>
+						}
+						<div class="btn secondary" onclick="@(() => HubAudioManager.Instance?.ToggleMusicMute())">
+							@(musicMuted ? "Musik: AUS (M)" : "Musik: AN (M)")
 						</div>
-					}
+					</div>
 
 					@if ( isHost )
 					{
 						<div class="host-admin">
-							<div class="btn primary" onclick="@(() => gm.RequestAddBot())">+ Bot</div>
+							<div class="btn primary" onclick="@(() => { HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick ); gm.RequestAddBot(); })">+ Bot</div>
 							@if ( gm.BotCount > 0 )
 							{
-								<div class="btn secondary" onclick="@(() => gm.RequestRemoveBot())">- Bot</div>
+								<div class="btn secondary" onclick="@(() => { HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick ); gm.RequestRemoveBot(); })">- Bot</div>
 							}
-							<div class="btn danger" onclick="@(() => gm.RequestSkipToNextVote())">Nächstes Spiel / Vote</div>
+							<div class="btn danger" onclick="@(() => { HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick ); gm.RequestSkipToNextVote(); })">Nächstes Spiel / Vote</div>
 						</div>
 					}
 				</div>
@@ -432,6 +449,7 @@
 
 		var hash = new HashCode();
 		hash.Add( showScoreboard );
+		hash.Add( HubAudioManager.Instance?.IsMusicMuted ?? false );
 
 		if ( gm.IsValid() )
 		{

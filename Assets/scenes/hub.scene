@@ -190,6 +190,13 @@
           "__type": "SidetronGameHub.ArenaBuilder",
           "__guid": "368fc0b8-4da2-4a5c-919d-db33c93d8cc7",
           "__enabled": true
+        },
+        {
+          "__type": "SidetronGameHub.HubAudioManager",
+          "__guid": "24707896-aa01-4e47-91fa-f7140ffae04e",
+          "__enabled": true,
+          "MusicVolume": 0.42,
+          "SfxVolume": 0.9
         }
       ],
       "Children": []

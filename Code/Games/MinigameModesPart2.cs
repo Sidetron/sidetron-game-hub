@@ -42,6 +42,8 @@ public sealed class KingOfTheHillMode : IMinigameMode
 			_zoneMoveTimer = 14f;
 			var next = _zoneIndex + Random.Shared.Int( 1, 4 );
 			MoveZoneToIndex( gm, next );
+			gm.BroadcastUiSfx( HubAudioManager.SfxGreenLight, 1.1f );
+			gm.BroadcastEnergyRing( gm.ObjectivePosition + Vector3.Up * 12f, new Color( 1f, 0.84f, 0.14f, 1f ), 5.0f );
 			gm.SetBanner( "DIE GOLD-ZONE IST GEWANDERT!", 1.8f );
 		}
 
@@ -83,6 +85,8 @@ public sealed class KingOfTheHillMode : IMinigameMode
 			push = push.LengthSquared > 0.01f ? push.Normal : aimDir;
 			target.ApplyKnockback( push * 520f + Vector3.Up * 210f );
 			gm.AwardPoints( actor, 10 );
+			gm.BroadcastWorldSfx( HubAudioManager.SfxShove, target.WorldPosition );
+			gm.BroadcastEnergyRing( target.WorldPosition + Vector3.Up * 40f, new Color( 1f, 0.84f, 0.16f, 1f ), 3.4f );
 		}
 	}
 
@@ -208,6 +212,9 @@ public sealed class CrownChaseMode : IMinigameMode
 		gm.ObjectiveHolderName = next.PlayerName;
 		_stealCooldown = 0f;
 		gm.AwardPoints( next, 35 );
+		gm.BroadcastUiSfx( HubAudioManager.SfxDiamond, 1.05f );
+		gm.BroadcastPickupSparkle( next.WorldPosition + Vector3.Up * 78f, new Color( 1f, 0.88f, 0.16f, 1f ), 14 );
+		gm.BroadcastEnergyRing( next.WorldPosition + Vector3.Up * 42f, new Color( 1f, 0.86f, 0.16f, 1f ), 3.8f );
 		gm.SetBanner( $"{next.PlayerName} HAT DIE KRONE!", 1.8f );
 	}
 }
@@ -241,6 +248,7 @@ public sealed class SumoRingMode : IMinigameMode
 					if ( attacker.IsValid() )
 					{
 						gm.AwardPoints( attacker, 90 );
+						gm.BroadcastUiSfx( HubAudioManager.SfxCoin, 1.15f );
 						gm.EliminatePlayer( p, $"{attacker.PlayerName} hat {p.PlayerName} rausgestoßen! (+90)" );
 						continue;
 					}
@@ -282,7 +290,10 @@ public sealed class SumoRingMode : IMinigameMode
 
 		if ( hitAny )
 		{
-			gm.BroadcastBurstFx( actor.WorldPosition + aimDir * 55f + Vector3.Up * 42f, new Color( 0.98f, 0.3f, 0.62f, 1f ), Color.White.WithAlpha( 0.4f ), 2.2f, shake: false );
+			var fxPos = actor.WorldPosition + aimDir * 55f + Vector3.Up * 42f;
+			gm.BroadcastWorldSfx( HubAudioManager.SfxShove, fxPos );
+			gm.BroadcastEnergyRing( fxPos, new Color( 0.98f, 0.28f, 0.62f, 1f ), 4.0f );
+			gm.BroadcastBurstFx( fxPos, new Color( 0.98f, 0.3f, 0.62f, 1f ), Color.White.WithAlpha( 0.4f ), 2.2f, shake: false );
 		}
 	}
 
@@ -348,8 +359,15 @@ public sealed class CoinRushMode : IMinigameMode
 
 						if ( slot.IsDiamond )
 						{
-							gm.BroadcastBurstFx( slot.Position + Vector3.Up * 32f, new Color( 0.18f, 0.92f, 1f, 1f ), Color.White.WithAlpha( 0.4f ), 2.2f, shake: false );
+							gm.BroadcastUiSfx( HubAudioManager.SfxDiamond );
+							gm.BroadcastPickupSparkle( slot.Position + Vector3.Up * 34f, new Color( 0.18f, 0.94f, 1f, 1f ), 14 );
+							gm.BroadcastEnergyRing( slot.Position + Vector3.Up * 28f, new Color( 0.18f, 0.92f, 1f, 1f ), 3.6f );
 							gm.SetBanner( $"{p.PlayerName} schnappt einen DIAMANTEN (+100)!", 1.4f );
+						}
+						else
+						{
+							gm.BroadcastWorldSfx( HubAudioManager.SfxCoin, slot.Position + Vector3.Up * 30f );
+							gm.BroadcastPickupSparkle( slot.Position + Vector3.Up * 30f, new Color( 1f, 0.86f, 0.14f, 1f ), 8 );
 						}
 						break;
 					}
@@ -461,6 +479,8 @@ public sealed class SpinnerSweepMode : IMinigameMode
 			var outward = flat.Normal;
 			var blast = (sweepDir * 0.65f + outward * 0.75f).Normal * 640f + Vector3.Up * 250f;
 			p.ApplyKnockback( blast );
+			gm.BroadcastWorldSfx( HubAudioManager.SfxShove, p.WorldPosition, 1.15f );
+			gm.BroadcastEnergyRing( p.WorldPosition + Vector3.Up * 28f, Color.Red, 3.6f );
 			gm.BroadcastBurstFx( p.WorldPosition + Vector3.Up * 28f, Color.Red, new Color( 1f, 0.5f, 0.1f, 0.6f ), 2.0f, shake: false );
 		}
 	}

@@ -195,10 +195,16 @@ public sealed class ArenaBuilder : Component
 
 	private void UpdateDynamicVisuals( GameHubManager gm )
 	{
-		// 1. Floor is Lava: rising glowing lava plane
+		// 1. Floor is Lava: rising glowing lava plane + ambient embers
 		if ( LavaPlane.IsValid() )
 		{
 			LavaPlane.WorldPosition = new Vector3( 0f, 0f, gm.LavaHeight - 10f );
+			if ( gm.Phase == HubPhase.RoundPlaying && Random.Shared.Float( 0f, 1f ) < Time.Delta * 14f )
+			{
+				var rx = Random.Shared.Float( -720f, 720f );
+				var ry = Random.Shared.Float( -720f, 720f );
+				HubVfx.SpawnFloatingSpark( Scene, new Vector3( rx, ry, gm.LavaHeight + 8f ), new Color( 1f, 0.45f, 0.08f, 1f ), 140f );
+			}
 		}
 
 		// 2. Red Light, Green Light: giant traffic light beacon

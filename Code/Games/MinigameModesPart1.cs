@@ -55,6 +55,7 @@ public sealed class BombTagMode : IMinigameMode
 		if ( gm.BombTimer <= 0f )
 		{
 			var pos = holder.WorldPosition + Vector3.Up * 48f;
+			gm.BroadcastWorldSfx( HubAudioManager.SfxExplosion, pos );
 			gm.BroadcastBurstFx( pos, new Color( 1f, 0.72f, 0.14f, 1f ), new Color( 1f, 0.2f, 0.04f, 0.8f ), 5.5f );
 			gm.EliminatePlayer( holder, $"BOOM! {holder.PlayerName} ist raus!" );
 
@@ -110,6 +111,8 @@ public sealed class BombTagMode : IMinigameMode
 		gm.ObjectiveHolderName = chosen.PlayerName;
 		gm.BombTimer = gm.CurrentFuseDuration;
 		_lastTagTime = 0f;
+		gm.BroadcastWorldSfx( HubAudioManager.SfxBombPass, chosen.WorldPosition );
+		gm.BroadcastEnergyRing( chosen.WorldPosition + Vector3.Up * 36f, new Color( 1f, 0.35f, 0.1f, 1f ), 3.8f );
 		gm.SetBanner( $"{chosen.PlayerName} HAT DIE BOMBE!", 2.0f );
 	}
 
@@ -133,6 +136,8 @@ public sealed class BombTagMode : IMinigameMode
 		to.ApplyKnockback( dir * 280f + Vector3.Up * 140f );
 		from.ApplyKnockback( -dir * 160f + Vector3.Up * 85f );
 
+		gm.BroadcastWorldSfx( HubAudioManager.SfxBombPass, to.WorldPosition );
+		gm.BroadcastEnergyRing( to.WorldPosition + Vector3.Up * 38f, new Color( 1f, 0.48f, 0.1f, 1f ), 3.5f );
 		gm.SetBanner( $"{from.PlayerName} -> {to.PlayerName}!", 1.5f );
 	}
 }
@@ -179,6 +184,7 @@ public sealed class FloorIsLavaMode : IMinigameMode
 		{
 			if ( p.WorldPosition.z <= gm.LavaHeight + 4f )
 			{
+				gm.BroadcastWorldSfx( HubAudioManager.SfxExplosion, p.WorldPosition );
 				gm.BroadcastBurstFx( p.WorldPosition + Vector3.Up * 20f, new Color( 1f, 0.35f, 0.05f, 1f ), new Color( 0.8f, 0.08f, 0f, 0.7f ), 3.4f );
 				gm.EliminatePlayer( p, $"{p.PlayerName} ist in die Lava gefallen!" );
 			}
@@ -205,6 +211,8 @@ public sealed class FloorIsLavaMode : IMinigameMode
 			var push = (target.WorldPosition - actor.WorldPosition).WithZ( 0f );
 			push = push.LengthSquared > 0.01f ? push.Normal : aimDir;
 			target.ApplyKnockback( push * 260f + Vector3.Up * 120f );
+			gm.BroadcastWorldSfx( HubAudioManager.SfxShove, target.WorldPosition );
+			gm.BroadcastEnergyRing( target.WorldPosition + Vector3.Up * 36f, new Color( 1f, 0.52f, 0.16f, 1f ), 3.0f );
 		}
 	}
 
@@ -247,6 +255,7 @@ public sealed class ColorPanicMode : IMinigameMode
 		}
 
 		var colorName = ArenaBuilder.PanicColorNames[gm.TargetColorIndex];
+		gm.BroadcastUiSfx( HubAudioManager.SfxGreenLight, 1.05f );
 		gm.SetBanner( $"WELLE {_wave}: LAUF AUF {colorName}!", 1.8f );
 	}
 
@@ -264,6 +273,7 @@ public sealed class ColorPanicMode : IMinigameMode
 			{
 				gm.PanicTilesDropped = true;
 				gm.PanicTimer = 2.2f;
+				gm.BroadcastUiSfx( HubAudioManager.SfxRedLight, 1.1f );
 
 				var arena = ArenaBuilder.Instance;
 				if ( arena.IsValid() )
@@ -286,6 +296,7 @@ public sealed class ColorPanicMode : IMinigameMode
 				foreach ( var survivor in activePlayers )
 					gm.AwardPoints( survivor, 40 );
 
+				gm.BroadcastUiSfx( HubAudioManager.SfxCoin );
 				StartNextWave( gm );
 			}
 		}
@@ -478,6 +489,8 @@ public sealed class RedLightGreenLightMode : IMinigameMode
 					_ => 80
 				};
 				gm.AwardPoints( p, bonus );
+				gm.BroadcastUiSfx( HubAudioManager.SfxDiamond );
+				gm.BroadcastConfetti( p.WorldPosition + Vector3.Up * 75f, 18 );
 				if ( _firstFinisher is null )
 					_firstFinisher = p;
 				gm.SetBanner( $"PLATZ {_finishOrder}: {p.PlayerName} (+{bonus} Pkt)!", 2.0f );
@@ -489,6 +502,7 @@ public sealed class RedLightGreenLightMode : IMinigameMode
 			{
 				if ( p.SyncVelocity.WithZ( 0f ).Length > 48f )
 				{
+					gm.BroadcastWorldSfx( HubAudioManager.SfxExplosion, p.WorldPosition );
 					gm.BroadcastBurstFx( p.WorldPosition + Vector3.Up * 44f, Color.Red, new Color( 0.8f, 0.05f, 0.05f, 0.7f ), 3.2f );
 					gm.EliminatePlayer( p, $"{p.PlayerName} hat sich bei ROT bewegt!" );
 				}
