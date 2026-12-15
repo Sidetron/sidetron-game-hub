@@ -353,7 +353,7 @@ $sboxDisk = (int) getenv('AUTO_SBOX_DISK');
 $existing = Server::query()->where('name', 'Sidetron Game Hub')->first();
 if ($existing) {
     $volDir = "/var/lib/pterodactyl/volumes/{$existing->uuid}";
-    if (file_exists("{$volDir}/sbox-server.exe") || !file_exists("{$volDir}/sbox-server")) {
+    if (file_exists("{$volDir}/sbox-server.exe") || !file_exists("{$volDir}/sbox-server") || !file_exists("{$volDir}/start-sidetron-sbox.sh")) {
         echo "[INFO] Altes Windows/Wine-Setup erkannt — starte automatisch Reinstall auf nativen Linux-Server...\n";
         app(ReinstallServerService::class)->handle($existing);
         echo "[ OK ] Reinstall fuer 'Sidetron Game Hub' (UUID: {$existing->uuidShort}) gestartet!\n";
