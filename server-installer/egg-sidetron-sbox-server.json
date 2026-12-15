@@ -6,7 +6,7 @@
   },
   "exported_at": "2026-12-15T17:00:00+01:00",
   "name": "Sidetron s&box Dedicated Server",
-  "author": "Sidetron",
+  "author": "admin@sidetron.local",
   "description": "Installiert und startet den offiziellen s&box Dedicated Server (Steam App ID 1892930) unter Linux via Wine/SteamCMD inkl. automatischem Download von Sidetron Game Hub.",
   "features": [
     "steam_disk_space"

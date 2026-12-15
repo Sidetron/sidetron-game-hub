@@ -141,6 +141,8 @@ $nodeMem    = (int) getenv('AUTO_NODE_MEM');
 $nodeDisk   = (int) getenv('AUTO_NODE_DISK');
 $eggPath    = getenv('AUTO_EGG_FILE');
 
+try {
+
 // 1. Location anlegen oder wiederverwenden
 $location = Location::query()->first();
 if (!$location) {
@@ -178,7 +180,21 @@ if (!$node) {
     ]);
     echo "[ OK ] Node '{$node->name}' erstellt (ID {$node->id}, {$scheme}://{$fqdn}:8080).\n";
 } else {
-    echo "[ OK ] Vorhandene Node '{$node->name}' wird genutzt (ID {$node->id}).\n";
+    echo "[ OK ] Vorhandene Node '{$node->name}' wird genutzt (ID {$node->id}, {$node->scheme}://{$node->fqdn}:{$node->daemonListen}).\n";
+    // Falls Node manuell auf https angelegt wurde, aber kein SSL-Zertifikat vorhanden ist -> automatisch auf http korrigieren!
+    if ($node->scheme === 'https' && !file_exists("/etc/letsencrypt/live/{$node->fqdn}/fullchain.pem")) {
+        $node->scheme = 'http';
+        $node->save();
+        echo "[WARN] Node '{$node->name}' hatte HTTPS ohne Zertifikat — automatisch auf HTTP umgestellt!\n";
+    }
+    if ((int) $node->memory < $nodeMem) {
+        $node->memory = $nodeMem;
+        $node->save();
+    }
+    if ((int) $node->disk < $nodeDisk) {
+        $node->disk = $nodeDisk;
+        $node->save();
+    }
 }
 
 // 3. Wings config.yml direkt generieren!
@@ -214,7 +230,7 @@ $nest = Nest::query()->where('name', 's&box')->first();
 if (!$nest) {
     $nest = new Nest();
     $nest->uuid = Uuid::uuid4()->toString();
-    $nest->author = 'sidetron@local';
+    $nest->author = 'admin@sidetron.local';
     $nest->name = 's&box';
     $nest->description = 's&box Dedicated Server (Source 2)';
     $nest->save();
@@ -233,6 +249,11 @@ if (!$egg) {
     echo "[ OK ] Egg '{$egg->name}' importiert (ID {$egg->id}).\n";
 } else {
     echo "[ OK ] Vorhandenes Egg '{$egg->name}' wird genutzt (ID {$egg->id}).\n";
+}
+
+} catch (\Throwable $e) {
+    fwrite(STDERR, "[ERR ] Phase 1 fehlgeschlagen: " . $e->getMessage() . "\n");
+    exit(1);
 }
 PHP
 
@@ -276,10 +297,13 @@ fi
 systemctl enable wings
 systemctl restart wings
 
-# Warte bis Wings auf Port 8080 lauscht (max 25s)
+WINGS_PORT="$(awk '/^  port:/ {print $2; exit}' /etc/pterodactyl/config.yml 2>/dev/null || true)"
+WINGS_PORT="${WINGS_PORT:-8080}"
+
+# Warte bis Wings auf seinem API-Port lauscht (max 25s)
 WINGS_READY=false
 for i in $(seq 1 25); do
-  if ss -tln 2>/dev/null | grep -q ':8080 ' || curl -sk "${SCHEME}://127.0.0.1:8080/api/system" >/dev/null 2>&1; then
+  if ss -tln 2>/dev/null | grep -qE ":${WINGS_PORT}\b" || curl -sk "http://127.0.0.1:${WINGS_PORT}/api/system" >/dev/null 2>&1 || curl -sk "https://127.0.0.1:${WINGS_PORT}/api/system" >/dev/null 2>&1; then
     WINGS_READY=true
     break
   fi
@@ -287,9 +311,11 @@ for i in $(seq 1 25); do
 done
 
 if [[ "${WINGS_READY}" == true ]]; then
-  log_ok "Wings laeuft und lauscht auf Port 8080!"
+  log_ok "Wings laeuft und lauscht auf Port ${WINGS_PORT}!"
 else
-  log_warn "Wings antwortet noch nicht auf Port 8080 — pruefe ggf. mit: journalctl -u wings -n 40"
+  log_err "Wings antwortet nicht auf Port ${WINGS_PORT} — letzte Wings-Logs:"
+  journalctl -u wings -n 25 --no-pager || true
+  exit 1
 fi
 
 # ---- PHASE 3: Fertigen Sidetron Game Hub s&box Server anlegen ----
@@ -309,6 +335,8 @@ use Pterodactyl\Models\Allocation;
 use Pterodactyl\Models\Egg;
 use Pterodactyl\Models\Server;
 use Pterodactyl\Services\Servers\ServerCreationService;
+
+try {
 
 $sboxMem  = (int) getenv('AUTO_SBOX_MEM');
 $sboxDisk = (int) getenv('AUTO_SBOX_DISK');
@@ -383,6 +411,11 @@ $server = $creator->handle([
 
 echo "[ OK ] Server 'Sidetron Game Hub' erstellt (ID {$server->id}, Port {$primaryAlloc->port}, Query {$queryPortVal})!\n";
 echo "[ OK ] Wings installiert gerade SteamCMD + s&box Server (App ID 1892930) + Sidetron Game Hub im Hintergrund!\n";
+
+} catch (\Throwable $e) {
+    fwrite(STDERR, "[ERR ] Phase 3 fehlgeschlagen: " . $e->getMessage() . "\n");
+    exit(1);
+}
 PHP
 
 AUTO_SBOX_MEM="${SBOX_MEM_MB}" \
