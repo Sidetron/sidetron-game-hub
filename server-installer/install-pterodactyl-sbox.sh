@@ -57,7 +57,7 @@ if [[ -z "${SERVER_IP}" ]]; then
   SERVER_IP="127.0.0.1"
 fi
 
-# ---- Banner & Menü ----
+# ---- Banner & Automatische Konfiguration ----
 clear || true
 echo -e "${C_CYAN}================================================================${C_RESET}"
 echo -e "${C_BOLD}   SIDETRON SERVER INSTALLER — Pterodactyl v1 + Wings + s&box   ${C_RESET}"
@@ -65,82 +65,45 @@ echo -e "${C_CYAN}==============================================================
 echo -e "  Erkanntes System : ${C_GREEN}${PRETTY_NAME} (${ARCH})${C_RESET}"
 echo -e "  Server-IP        : ${C_GREEN}${SERVER_IP}${C_RESET}"
 echo ""
-echo "  Was möchtest du installieren?"
-echo "    [1] Komplett-Installation: Pterodactyl Panel + Wings + Firewall + s&box Egg (Empfohlen)"
-echo "    [2] Nur Pterodactyl Panel installieren"
-echo "    [3] Nur Pterodactyl Wings (Docker + Daemon) installieren"
-echo "    [4] Nur Firewall-Ports öffnen & s&box Egg nach /root kopieren"
+echo "  Modus: Automatische Komplett-Installation (Panel + Wings + Firewall + s&box Egg)"
 echo ""
-read -rp "Deine Auswahl [1-4] (Standard: 1): " INSTALL_CHOICE
-INSTALL_CHOICE="${INSTALL_CHOICE:-1}"
 
-INSTALL_PANEL=false
-INSTALL_WINGS=false
-CONFIGURE_FW=false
+INSTALL_PANEL=true
+INSTALL_WINGS=true
+CONFIGURE_FW=true
 
-case "${INSTALL_CHOICE}" in
-  1) INSTALL_PANEL=true; INSTALL_WINGS=true; CONFIGURE_FW=true ;;
-  2) INSTALL_PANEL=true; CONFIGURE_FW=true ;;
-  3) INSTALL_WINGS=true; CONFIGURE_FW=true ;;
-  4) CONFIGURE_FW=true ;;
-  *) log_err "Ungültige Auswahl: ${INSTALL_CHOICE}"; exit 1 ;;
-esac
-
-# ---- Interaktive Abfrage für Panel-Konfiguration ----
-PANEL_FQDN=""
-USE_SSL="n"
-ADMIN_EMAIL=""
-ADMIN_USER=""
-ADMIN_FIRST=""
-ADMIN_LAST=""
-ADMIN_PASS=""
-TIMEZONE="Europe/Berlin"
-
-if [[ "${INSTALL_PANEL}" == true ]]; then
-  echo ""
-  echo -e "${C_YELLOW}--- Panel-Konfiguration ---${C_RESET}"
-  read -rp "Domain oder IP für das Panel (z. B. panel.deinedomain.de oder ${SERVER_IP}): " PANEL_FQDN
-  PANEL_FQDN="${PANEL_FQDN:-${SERVER_IP}}"
-
-  if [[ "${PANEL_FQDN}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    log_warn "Du hast eine IP-Adresse angegeben — Let's Encrypt SSL funktioniert nur mit einer Domain. Panel wird per HTTP eingerichtet."
-    USE_SSL="n"
-  else
-    read -rp "Kostenloses Let's Encrypt SSL (HTTPS) für ${PANEL_FQDN} einrichten? (j/n) [j]: " USE_SSL
-    USE_SSL="${USE_SSL:-j}"
-  fi
-
-  read -rp "Admin E-Mail-Adresse (z. B. admin@deinedomain.de): " ADMIN_EMAIL
-  while [[ -z "${ADMIN_EMAIL}" || "${ADMIN_EMAIL}" != *@* ]]; do
-    read -rp "Bitte eine gültige E-Mail-Adresse eingeben: " ADMIN_EMAIL
-  done
-
-  read -rp "Admin Benutzername [admin]: " ADMIN_USER
-  ADMIN_USER="${ADMIN_USER:-admin}"
-
-  read -rp "Admin Vorname [Sidetron]: " ADMIN_FIRST
-  ADMIN_FIRST="${ADMIN_FIRST:-Sidetron}"
-
-  read -rp "Admin Nachname [Admin]: " ADMIN_LAST
-  ADMIN_LAST="${ADMIN_LAST:-Admin}"
-
-  echo "Hinweis: Passwort muss mind. 8 Zeichen, Groß-/Kleinbuchstaben und eine Zahl enthalten!"
-  while true; do
-    read -rsp "Admin Passwort: " ADMIN_PASS
-    echo ""
-    if [[ ${#ADMIN_PASS} -ge 8 && "${ADMIN_PASS}" =~ [A-Z] && "${ADMIN_PASS}" =~ [a-z] && "${ADMIN_PASS}" =~ [0-9] ]]; then
-      break
-    fi
-    log_warn "Passwort zu schwach! Mind. 8 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Zahl."
-  done
-
-  read -rp "Zeitzone [Europe/Berlin]: " TIMEZONE_INPUT
-  TIMEZONE="${TIMEZONE_INPUT:-Europe/Berlin}"
-  if [[ ! -f "/usr/share/zoneinfo/${TIMEZONE}" ]]; then
-    log_warn "Ungültige Zeitzone erkannt — verwende automatisch 'Europe/Berlin'."
-    TIMEZONE="Europe/Berlin"
-  fi
+# Nur 1 optionale Frage: Domain (oder einfach Enter drücken für Server-IP!)
+if [[ -z "${PANEL_FQDN:-}" ]]; then
+  read -rp "Domain für das Panel (einfach ENTER drücken für IP ${SERVER_IP}): " PANEL_FQDN
 fi
+PANEL_FQDN="${PANEL_FQDN:-${SERVER_IP}}"
+
+if [[ "${PANEL_FQDN}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  USE_SSL="n"
+  ADMIN_EMAIL="${ADMIN_EMAIL:-admin@sidetron.local}"
+else
+  USE_SSL="j"
+  ADMIN_EMAIL="${ADMIN_EMAIL:-admin@${PANEL_FQDN}}"
+fi
+
+ADMIN_USER="${ADMIN_USER:-admin}"
+ADMIN_FIRST="${ADMIN_FIRST:-Sidetron}"
+ADMIN_LAST="${ADMIN_LAST:-Admin}"
+TIMEZONE="${TIMEZONE:-Europe/Berlin}"
+
+if [[ -z "${ADMIN_PASS:-}" ]]; then
+  RAND_HEX="$(openssl rand -hex 4 2>/dev/null || echo "9482a7f3")"
+  ADMIN_PASS="Sidetron${RAND_HEX}9!"
+fi
+
+echo ""
+log_info "Automatisch gesetzte Daten:"
+echo -e "  Panel Adresse : ${C_CYAN}${PANEL_FQDN}${C_RESET} (SSL: ${USE_SSL})"
+echo -e "  Admin Login   : ${C_CYAN}${ADMIN_USER}${C_RESET} / ${C_CYAN}${ADMIN_EMAIL}${C_RESET}"
+echo -e "  Zeitzone      : ${C_CYAN}${TIMEZONE}${C_RESET}"
+echo -e "  Admin Passwort: ${C_YELLOW}wird automatisch generiert & am Ende angezeigt${C_RESET}"
+echo ""
+sleep 2
 
 # ==============================================================================
 # FUNKTION: PTERODACTYL PANEL v1 INSTALLIEREN
@@ -434,7 +397,7 @@ EOF
 Panel URL       : $( [[ "${USE_SSL}" =~ ^[jJyY]$ ]] && echo "https://${PANEL_FQDN}" || echo "http://${PANEL_FQDN}" )
 Admin Benutzer  : ${ADMIN_USER}
 Admin E-Mail    : ${ADMIN_EMAIL}
-Admin Passwort  : (dein eingegebenes Passwort)
+Admin Passwort  : ${ADMIN_PASS}
 
 MariaDB DB      : panel
 MariaDB User    : pterodactyl@127.0.0.1
@@ -553,6 +516,7 @@ if [[ "${INSTALL_PANEL}" == true ]]; then
   FINAL_URL="$( [[ "${USE_SSL}" =~ ^[jJyY]$ ]] && echo "https://${PANEL_FQDN}" || echo "http://${PANEL_FQDN}" )"
   echo -e "  Panel URL        : ${C_CYAN}${FINAL_URL}${C_RESET}"
   echo -e "  Admin Login      : ${C_CYAN}${ADMIN_USER}${C_RESET} (${ADMIN_EMAIL})"
+  echo -e "  Admin Passwort   : ${C_GREEN}${ADMIN_PASS}${C_RESET}"
   echo -e "  Zugangsdaten     : ${C_YELLOW}${CRED_FILE}${C_RESET} (inkl. APP_KEY Backup!)"
 fi
 
