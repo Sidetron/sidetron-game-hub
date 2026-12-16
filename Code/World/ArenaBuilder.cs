@@ -612,18 +612,9 @@ public sealed class ArenaBuilder : Component
 				BuildCircleBorder( data.BorderRadius, MathF.Max( 40f, data.BorderHeight ), new Color( 0.22f, 0.30f, 0.46f, 1f ) );
 		}
 
-		// Custom Blocks / Platforms / Walls
+		// Custom Blocks / Platforms / Props / Lights
 		for ( var i = 0; i < data.Blocks.Count; i++ )
-		{
-			var b = data.Blocks[i];
-			var blockObj = SpawnBox(
-				$"YamlBlock_{i}",
-				new Vector3( b.X, b.Y, b.Z ),
-				new Vector3( MathF.Max( 0.2f, b.SizeX / 50f ), MathF.Max( 0.2f, b.SizeY / 50f ), MathF.Max( 0.2f, b.SizeZ / 50f ) ),
-				ParseHexColor( b.ColorHex, new Color( 0.24f, 0.30f, 0.42f, 1f ) )
-			);
-			blockObj.WorldRotation = Rotation.FromYaw( b.Yaw );
-		}
+			SpawnYamlBlock( $"YamlBlock_{i}", data.Blocks[i] );
 
 		// Spawn Points (plus visible cyan markers when in Edit Mode)
 		var isEditMode = GameHubManager.Instance?.IsEditMode == true;
@@ -732,16 +723,7 @@ public sealed class ArenaBuilder : Component
 			BuildCircleBorder( data.BorderRadius, 140f, new Color( 0.20f, 0.28f, 0.44f, 1f ) );
 
 		for ( var i = 0; i < data.Blocks.Count; i++ )
-		{
-			var b = data.Blocks[i];
-			var blockObj = SpawnBox(
-				$"YamlLobbyBlock_{i}",
-				new Vector3( b.X, b.Y, b.Z ),
-				new Vector3( MathF.Max( 0.2f, b.SizeX / 50f ), MathF.Max( 0.2f, b.SizeY / 50f ), MathF.Max( 0.2f, b.SizeZ / 50f ) ),
-				ParseHexColor( b.ColorHex, new Color( 0.24f, 0.30f, 0.44f, 1f ) )
-			);
-			blockObj.WorldRotation = Rotation.FromYaw( b.Yaw );
-		}
+			SpawnYamlBlock( $"YamlLobbyBlock_{i}", data.Blocks[i] );
 
 		if ( data.VotePads.Count > 0 )
 		{
@@ -829,6 +811,45 @@ public sealed class ArenaBuilder : Component
 		holo.Title = h.Title;
 		holo.Subtitle = h.Subtitle;
 		holo.AccentHex = string.IsNullOrWhiteSpace( h.AccentHex ) ? "#38bdf8" : h.AccentHex;
+	}
+
+	private void SpawnYamlBlock( string name, YamlBlock b )
+	{
+		var color = ParseHexColor( b.ColorHex, new Color( 0.24f, 0.30f, 0.42f, 1f ) );
+		var scale = new Vector3( MathF.Max( 0.2f, b.SizeX / 50f ), MathF.Max( 0.2f, b.SizeY / 50f ), MathF.Max( 0.2f, b.SizeZ / 50f ) );
+		var pos = new Vector3( b.X, b.Y, b.Z );
+		var shape = (b.Shape ?? "box").Trim().ToLowerInvariant();
+
+		var go = SpawnBox( name, pos, scale, color );
+		if ( shape == "ramp" )
+		{
+			go.WorldRotation = new Angles( -22f, b.Yaw, 0f ).ToRotation();
+		}
+		else if ( shape == "sphere" )
+		{
+			go.WorldRotation = Rotation.FromYaw( b.Yaw );
+			var mr = go.Components.Get<ModelRenderer>();
+			if ( mr.IsValid() ) mr.Model = Model.Sphere;
+		}
+		else if ( shape == "light" )
+		{
+			go.WorldRotation = Rotation.FromYaw( b.Yaw );
+			var mr = go.Components.Get<ModelRenderer>();
+			if ( mr.IsValid() ) mr.Model = Model.Sphere;
+			var pl = go.AddComponent<PointLight>();
+			pl.LightColor = color;
+			pl.Radius = 420f;
+			pl.Shadows = false;
+		}
+		else if ( shape == "crate" )
+		{
+			go.WorldRotation = Rotation.FromYaw( b.Yaw );
+			SpawnVisualBox( $"{name}_Trim", Vector3.Zero, new Vector3( 1.06f, 0.22f, 1.06f ), color * 0.65f, go );
+		}
+		else
+		{
+			go.WorldRotation = Rotation.FromYaw( b.Yaw );
+		}
 	}
 
 	private void BuildCircleBorder( float radius, float height, Color tint )

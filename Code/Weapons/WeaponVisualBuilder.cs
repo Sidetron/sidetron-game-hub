@@ -56,6 +56,11 @@ public static class WeaponVisualBuilder
 				BuildBumperHammer( root, mat, darkSteel, midSteel, lightMetal, gripRubber, spec.BeamColor );
 				muzzleOffset = new Vector3( 14f, 0f, 28f );
 				break;
+
+			case WeaponId.BuildTool:
+				BuildToolgun( root, mat, darkSteel, midSteel, lightMetal, gripRubber, spec.BeamColor );
+				muzzleOffset = new Vector3( 26f, 0f, 3.0f );
+				break;
 		}
 
 		// Brief muzzle flash PointLight at barrel tip (enabled for ~60ms on fire)
@@ -217,6 +222,23 @@ public static class WeaponVisualBuilder
 		AddPart( root, mat, Model.Sphere, new Vector3( 22f, -14f, 33f ), new Vector3( 0.11f ), lightMetal );
 		AddPart( root, mat, Model.Sphere, new Vector3( 22f, 14f, 19f ), new Vector3( 0.11f ), lightMetal );
 		AddPart( root, mat, Model.Sphere, new Vector3( 22f, -14f, 19f ), new Vector3( 0.11f ), lightMetal );
+	}
+
+	private static void BuildToolgun( GameObject root, Material mat, Color darkSteel, Color midSteel, Color lightMetal, Color grip, Color glow )
+	{
+		// Grip & Battery Pack
+		AddPart( root, mat, Model.Cube, new Vector3( 0f, 0f, -4.5f ), new Vector3( 0.09f, 0.075f, 0.20f ), grip, new Angles( -18f, 0f, 0f ) );
+		AddPart( root, mat, Model.Cube, new Vector3( 10f, 0f, -2.5f ), new Vector3( 0.14f, 0.07f, 0.09f ), new Color( 0.98f, 0.78f, 0.16f, 1f ) );
+
+		// Toolgun Body + Top Blue Display Screen
+		AddPart( root, mat, Model.Cube, new Vector3( 6f, 0f, 2.0f ), new Vector3( 0.34f, 0.11f, 0.13f ), darkSteel );
+		AddPart( root, mat, Model.Cube, new Vector3( 4f, 0f, 6.2f ), new Vector3( 0.14f, 0.12f, 0.08f ), lightMetal, new Angles( -15f, 0f, 0f ) );
+		AddPart( root, mat, Model.Cube, new Vector3( 3.5f, 0f, 6.5f ), new Vector3( 0.10f, 0.105f, 0.06f ), glow, new Angles( -15f, 0f, 0f ) );
+
+		// Emitter Barrel + Glowing Cyan Energy Core & Ring
+		AddPart( root, mat, Model.Cube, new Vector3( 18f, 0f, 3.0f ), new Vector3( 0.24f, 0.08f, 0.08f ), midSteel );
+		AddPart( root, mat, Model.Sphere, new Vector3( 25f, 0f, 3.0f ), new Vector3( 0.12f ), glow );
+		AddPart( root, mat, Model.Cube, new Vector3( 22f, 0f, 3.0f ), new Vector3( 0.04f, 0.12f, 0.12f ), lightMetal );
 	}
 
 	private static void AddPart(

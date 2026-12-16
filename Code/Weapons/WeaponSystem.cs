@@ -10,7 +10,8 @@ public enum WeaponId
 	PaintBlaster = 2,
 	LaserRifle = 3,
 	ChamberPistol = 4,
-	BumperHammer = 5
+	BumperHammer = 5,
+	BuildTool = 6
 }
 
 public sealed record WeaponSpec(
@@ -64,6 +65,11 @@ public static class WeaponCatalog
 			WeaponId.BumperHammer, "Bumper-Hammer", "MEGA-KNOCKBACK",
 			0.75f, 45, 175f, 820f, true,
 			new Color( 0.98f, 0.32f, 0.62f, 1f ), HubAudioManager.SfxHammerBonk, "#f472b6"
+		),
+		WeaponId.BuildTool => new(
+			WeaponId.BuildTool, "Bau-Gun (Toolgun)", "BAU-MODUS",
+			0.12f, 0, 500f, 0f, false,
+			new Color( 0.18f, 0.92f, 1f, 1f ), HubAudioManager.SfxVoteClick, "#38bdf8"
 		),
 		_ => new(
 			WeaponId.None, "Hände", "TAG / SCHUBSER",

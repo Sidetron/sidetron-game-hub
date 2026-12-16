@@ -694,6 +694,18 @@
 						<div class="qitem @(local.SelectedBuildPreset == "block:140:40:85" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "block:140:40:85" ))">
 							<label class="qi-title">Deckung (PvP)</label><label class="qi-sub">140 × 40 × 85</label>
 						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "block:70:70:70:crate" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "block:70:70:70:crate" ))">
+							<label class="qi-title">Kiste (Prop)</label><label class="qi-sub">70 × 70 × 70</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "block:220:140:24:ramp" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "block:220:140:24:ramp" ))">
+							<label class="qi-title">Rampe</label><label class="qi-sub">Schräge 22°</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "block:80:80:80:sphere" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "block:80:80:80:sphere" ))">
+							<label class="qi-title">Kugel (Prop)</label><label class="qi-sub">80er Kugel</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "block:40:40:40:light" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "block:40:40:40:light" ))">
+							<label class="qi-title">Neon-Lampe</label><label class="qi-sub">Leuchtet farbig</label>
+						</div>
 					</div>
 				}
 				else if ( _qTab == 1 )

@@ -31,6 +31,7 @@ public sealed class YamlBlock
 	public float SizeZ { get; set; } = 40f;
 	public float Yaw { get; set; }
 	public string ColorHex { get; set; } = "#334155";
+	public string Shape { get; set; } = "box"; // box | sphere | ramp | crate | light
 }
 
 public sealed class YamlVotePad
@@ -236,7 +237,7 @@ public static class MapYamlStorage
 			sb.AppendLine( $"  - {z.Type}|{F( z.X )}|{F( z.Y )}|{F( z.Z )}|{F( z.Radius )}|{z.Param}" );
 		sb.AppendLine( "blocks:" );
 		foreach ( var b in m.Blocks )
-			sb.AppendLine( $"  - {F( b.X )}|{F( b.Y )}|{F( b.Z )}|{F( b.SizeX )}|{F( b.SizeY )}|{F( b.SizeZ )}|{F( b.Yaw )}|{b.ColorHex}" );
+			sb.AppendLine( $"  - {F( b.X )}|{F( b.Y )}|{F( b.Z )}|{F( b.SizeX )}|{F( b.SizeY )}|{F( b.SizeZ )}|{F( b.Yaw )}|{b.ColorHex}|{b.Shape}" );
 		sb.AppendLine( "holograms:" );
 		foreach ( var h in m.Holograms )
 			sb.AppendLine( $"  - {F( h.X )}|{F( h.Y )}|{F( h.Z )}|{F( h.Yaw )}|{h.AccentHex}|{h.Title.Replace( "|", "/" )}|{h.Subtitle.Replace( "|", "/" )}" );
@@ -322,7 +323,8 @@ public static class MapYamlStorage
 						SizeY = Pf( p[4], 160f ),
 						SizeZ = Pf( p[5], 40f ),
 						Yaw = p.Length >= 7 ? Pf( p[6] ) : 0f,
-						ColorHex = p.Length >= 8 && !string.IsNullOrWhiteSpace( p[7] ) ? p[7] : "#334155"
+						ColorHex = p.Length >= 8 && !string.IsNullOrWhiteSpace( p[7] ) ? p[7] : "#334155",
+						Shape = p.Length >= 9 && !string.IsNullOrWhiteSpace( p[8] ) ? p[8].Trim().ToLowerInvariant() : "box"
 					} );
 				}
 			}
@@ -352,7 +354,7 @@ public static class MapYamlStorage
 			sb.AppendLine( $"  - {vp.SlotIndex}|{F( vp.X )}|{F( vp.Y )}|{F( vp.Z )}|{(vp.IsWardrobe ? "1" : "0")}" );
 		sb.AppendLine( "blocks:" );
 		foreach ( var b in l.Blocks )
-			sb.AppendLine( $"  - {F( b.X )}|{F( b.Y )}|{F( b.Z )}|{F( b.SizeX )}|{F( b.SizeY )}|{F( b.SizeZ )}|{F( b.Yaw )}|{b.ColorHex}" );
+			sb.AppendLine( $"  - {F( b.X )}|{F( b.Y )}|{F( b.Z )}|{F( b.SizeX )}|{F( b.SizeY )}|{F( b.SizeZ )}|{F( b.Yaw )}|{b.ColorHex}|{b.Shape}" );
 		sb.AppendLine( "holograms:" );
 		foreach ( var h in l.Holograms )
 			sb.AppendLine( $"  - {F( h.X )}|{F( h.Y )}|{F( h.Z )}|{F( h.Yaw )}|{h.AccentHex}|{h.Title.Replace( "|", "/" )}|{h.Subtitle.Replace( "|", "/" )}" );
@@ -425,7 +427,8 @@ public static class MapYamlStorage
 						SizeY = Pf( p[4], 160f ),
 						SizeZ = Pf( p[5], 40f ),
 						Yaw = p.Length >= 7 ? Pf( p[6] ) : 0f,
-						ColorHex = p.Length >= 8 && !string.IsNullOrWhiteSpace( p[7] ) ? p[7] : "#334155"
+						ColorHex = p.Length >= 8 && !string.IsNullOrWhiteSpace( p[7] ) ? p[7] : "#334155",
+						Shape = p.Length >= 9 && !string.IsNullOrWhiteSpace( p[8] ) ? p[8].Trim().ToLowerInvariant() : "box"
 					} );
 				}
 			}

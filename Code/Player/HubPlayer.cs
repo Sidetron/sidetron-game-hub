@@ -241,7 +241,8 @@ public sealed class HubPlayer : Component
 		if ( _builtHatId != EquippedHatId )
 			RebuildHatVisual();
 
-		if ( _builtWeaponId != EquippedWeapon || (EquippedWeapon == WeaponId.PaintBlaster && _builtWeaponSkinId != EquippedSkinId) )
+		var effectiveWeapon = IsBuildGunActive ? WeaponId.BuildTool : EquippedWeapon;
+		if ( _builtWeaponId != effectiveWeapon || (effectiveWeapon == WeaponId.PaintBlaster && _builtWeaponSkinId != EquippedSkinId) )
 			RebuildWeaponVisual();
 
 		if ( !IsProxy && !IsBot )
@@ -295,6 +296,8 @@ public sealed class HubPlayer : Component
 					if ( Input.Pressed( "Action" ) )
 					{
 						gm?.PlaceBuildItemRpc( SelectedBuildPreset, ghostPos, BuildPreviewYaw, SelectedBuildColor, SelectedHoloText );
+						BroadcastWeaponFireVisual();
+						gm?.BroadcastWeaponBeam( WorldPosition + Vector3.Up * 54f, ghostPos, Color.Cyan, 0.12f );
 						HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick );
 					}
 					else if ( Input.Pressed( "Aim" ) )
@@ -953,18 +956,19 @@ public sealed class HubPlayer : Component
 
 	private void RebuildWeaponVisual()
 	{
-		_builtWeaponId = EquippedWeapon;
+		var effectiveWeapon = IsBuildGunActive ? WeaponId.BuildTool : EquippedWeapon;
+		_builtWeaponId = effectiveWeapon;
 		_builtWeaponSkinId = EquippedSkinId;
 		_weaponRig = null;
 
 		if ( _weaponRoot.IsValid() )
 			_weaponRoot.Destroy();
 
-		if ( EquippedWeapon == WeaponId.None )
+		if ( effectiveWeapon == WeaponId.None )
 			return;
 
 		var skinColor = CosmeticsCatalog.GetSkin( EquippedSkinId ).PrimaryColor;
-		_weaponRig = WeaponVisualBuilder.Build( GameObject, EquippedWeapon, skinColor, _defaultMat );
+		_weaponRig = WeaponVisualBuilder.Build( GameObject, effectiveWeapon, skinColor, _defaultMat );
 		_weaponRoot = _weaponRig?.Root;
 	}
 

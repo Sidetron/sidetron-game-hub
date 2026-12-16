@@ -690,10 +690,11 @@ public static class AdminCommandSystem
 				var sx = p.Length >= 2 && float.TryParse( p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var x ) ? x : 180f;
 				var sy = p.Length >= 3 && float.TryParse( p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var y ) ? y : 180f;
 				var sz = p.Length >= 4 && float.TryParse( p[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var z ) ? z : 40f;
+				var shape = p.Length >= 5 ? p[4] : "box";
 				_editingLobby.Blocks.Add( new YamlBlock
 				{
 					X = pos.x, Y = pos.y, Z = pos.z + sz * 0.5f,
-					SizeX = sx, SizeY = sy, SizeZ = sz, Yaw = yaw, ColorHex = hex
+					SizeX = sx, SizeY = sy, SizeZ = sz, Yaw = yaw, ColorHex = hex, Shape = shape
 				} );
 			}
 
@@ -733,10 +734,11 @@ public static class AdminCommandSystem
 			var sx = p.Length >= 2 && float.TryParse( p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var x ) ? x : 180f;
 			var sy = p.Length >= 3 && float.TryParse( p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var y ) ? y : 180f;
 			var sz = p.Length >= 4 && float.TryParse( p[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var z ) ? z : 40f;
+			var shape = p.Length >= 5 ? p[4] : "box";
 			_editingMap.Blocks.Add( new YamlBlock
 			{
 				X = pos.x, Y = pos.y, Z = pos.z + sz * 0.5f,
-				SizeX = sx, SizeY = sy, SizeZ = sz, Yaw = yaw, ColorHex = hex
+				SizeX = sx, SizeY = sy, SizeZ = sz, Yaw = yaw, ColorHex = hex, Shape = shape
 			} );
 			_undoHistory.Push( "map:block" );
 		}

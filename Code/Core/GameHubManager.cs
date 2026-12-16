@@ -251,6 +251,12 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 			}
 		}
 
+		if ( IsEditMode )
+		{
+			RescueLobbyVoidPlayers( allPlayers );
+			return;
+		}
+
 		switch ( Phase )
 		{
 			case HubPhase.Waiting:
@@ -528,7 +534,7 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		var arena = ArenaBuilder.Instance;
 		foreach ( var p in all )
 		{
-			if ( !p.IsValid() || p.IsSpectating )
+			if ( !p.IsValid() || p.IsSpectating || p.IsFlyMode )
 				continue;
 
 			if ( p.WorldPosition.z < killZ )
