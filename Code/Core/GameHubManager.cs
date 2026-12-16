@@ -1427,10 +1427,10 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		ExecuteConsoleAdmin( joined );
 	}
 
-	[ConCmd( "hub_game", Help = "Modul-Engine Befehl (z.B. 'hub_game list', 'hub_game disable crown_chase')." )]
-	public static void ConCmdGame( string sub = "list", string a1 = "", string a2 = "" )
+	[ConCmd( "hub_game", Help = "Modul-Engine Befehl (z.B. 'hub_game list', 'hub_game info crown_chase', 'hub_game set crown_chase duration 45')." )]
+	public static void ConCmdGame( string sub = "list", string a1 = "", string a2 = "", string a3 = "", string a4 = "" )
 	{
-		var joined = string.Join( " ", new[] { "/game", sub, a1, a2 }.Where( s => !string.IsNullOrWhiteSpace( s ) ) );
+		var joined = string.Join( " ", new[] { "/game", sub, a1, a2, a3, a4 }.Where( s => !string.IsNullOrWhiteSpace( s ) ) );
 		ExecuteConsoleAdmin( joined );
 	}
 

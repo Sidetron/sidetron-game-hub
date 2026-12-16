@@ -52,9 +52,22 @@ public static class AdminCommandSystem
 	private static string HandleGameCommand( GameHubManager gm, List<string> args )
 	{
 		if ( args.Count < 2 )
-			return "Nutzung: /game <list|enable|disable|addmap|removemap|reload>";
+			return "Nutzung: /game <list|info|maps|enable|disable|start|set|addmap|removemap|reload>";
 
+		// Allow shorthand: /game <game_key> <action> ... -> normalize to /game <action> <game_key> ...
 		var sub = args[1].ToLowerInvariant();
+		if ( sub is not ("list" or "info" or "maps" or "enable" or "disable" or "start" or "play" or "set" or "addmap" or "removemap" or "reload") )
+		{
+			var maybeGid = ModuleConfigStore.ParseGameId( sub );
+			if ( maybeGid != MinigameId.None && args.Count >= 3 )
+			{
+				var reordered = new List<string> { args[0], args[2], args[1] };
+				reordered.AddRange( args.Skip( 3 ) );
+				args = reordered;
+				sub = args[1].ToLowerInvariant();
+			}
+		}
+
 		switch ( sub )
 		{
 			case "list":
@@ -68,6 +81,87 @@ public static class AdminCommandSystem
 					sb.AppendLine( $"[{(int)mod.Id:00}] [{state}] {mod.Config.GameKey} ({mod.Config.DisplayName}) - {mod.Config.Maps.Count} Maps" );
 				}
 				return sb.ToString().TrimEnd();
+			}
+			case "info":
+			{
+				if ( args.Count < 3 )
+					return "Nutzung: /game info <game_key|id> (z.B. crown_chase)";
+				var gid = ModuleConfigStore.ParseGameId( args[2] );
+				if ( gid == MinigameId.None )
+					return $"Unbekanntes Spiel '{args[2]}'. Nutze /game list.";
+				var cfg = ModuleRegistry.GetConfig( gid );
+				if ( cfg is null )
+					return $"Keine Config für '{args[2]}' gefunden.";
+				var sb = new StringBuilder();
+				sb.AppendLine( $"=== Modul: {cfg.DisplayName} ({cfg.GameKey}, ID {(int)cfg.Id}) ===" );
+				sb.AppendLine( $"Aktiv: {(cfg.Enabled ? "JA" : "NEIN")} | Dauer: {cfg.RoundDuration}s | Punkte-Faktor: {cfg.PointsMultiplier}x" );
+				sb.AppendLine( $"Regel: {cfg.RuleLine}" );
+				sb.AppendLine( $"Maps ({cfg.Maps.Count}): {string.Join( ", ", cfg.Maps )}" );
+				if ( cfg.Settings.Count > 0 )
+					sb.AppendLine( $"Settings: {string.Join( ", ", cfg.Settings.Select( kv => $"{kv.Key}={kv.Value}" ) )}" );
+				sb.AppendLine( $"Config-Pfad: sidetron_config/modules/{cfg.GameKey}/config.yml" );
+				return sb.ToString().TrimEnd();
+			}
+			case "maps":
+			{
+				if ( args.Count < 3 )
+					return "Nutzung: /game maps <game_key|id>";
+				var gid = ModuleConfigStore.ParseGameId( args[2] );
+				if ( gid == MinigameId.None )
+					return $"Unbekanntes Spiel '{args[2]}'.";
+				var maps = ModuleRegistry.GetMapsForGame( gid );
+				var sb = new StringBuilder();
+				sb.AppendLine( $"=== Maps für {ModuleConfigStore.GetGameKey( gid )} ({maps.Count}) ===" );
+				foreach ( var m in maps )
+					sb.AppendLine( $"- {m.DisplayTitle} ({(string.IsNullOrEmpty( m.CustomSpec ) ? $"builtin:{m.Map}" : m.CustomSpec)})" );
+				return sb.ToString().TrimEnd();
+			}
+			case "start":
+			case "play":
+			{
+				if ( args.Count < 3 )
+					return "Nutzung: /game start <game_key|id> [map_id]";
+				var gid = ModuleConfigStore.ParseGameId( args[2] );
+				if ( gid == MinigameId.None )
+					return $"Unbekanntes Spiel '{args[2]}'.";
+				if ( !gm.IsValid() )
+					return "GameHubManager nicht bereit.";
+				if ( args.Count >= 4 )
+				{
+					var yMap = MapYamlStorage.GetMap( args[3] );
+					if ( yMap is not null )
+					{
+						gm.ForceYamlMapPreview( yMap, gid, editMode: false );
+						return $"Starte '{ModuleConfigStore.GetGameKey( gid )}' auf YAML-Map '{yMap.Id}'!";
+					}
+				}
+				gm.RequestForceGame( (int)gid );
+				return $"Starte Spiel '{ModuleConfigStore.GetGameKey( gid )}' (#{(int)gid})!";
+			}
+			case "set":
+			{
+				if ( args.Count < 5 )
+					return "Nutzung: /game set <game_key|id> <duration|points|name|rule|setting> <wert>";
+				var gid = ModuleConfigStore.ParseGameId( args[2] );
+				if ( gid == MinigameId.None )
+					return $"Unbekanntes Spiel '{args[2]}'.";
+				var cfg = ModuleRegistry.GetConfig( gid );
+				if ( cfg is null )
+					return "Modul-Config nicht gefunden.";
+				var prop = args[3].Trim().ToLowerInvariant();
+				var val = string.Join( " ", args.Skip( 4 ) );
+				if ( prop == "duration" && float.TryParse( val, NumberStyles.Float, CultureInfo.InvariantCulture, out var dur ) )
+					cfg.RoundDuration = Math.Clamp( dur, 10f, 300f );
+				else if ( prop == "points" && float.TryParse( val, NumberStyles.Float, CultureInfo.InvariantCulture, out var pts ) )
+					cfg.PointsMultiplier = Math.Clamp( pts, 0.1f, 10f );
+				else if ( prop == "name" )
+					cfg.DisplayName = val;
+				else if ( prop == "rule" )
+					cfg.RuleLine = val;
+				else
+					cfg.Settings[prop] = val;
+				ModuleConfigStore.SaveModuleConfig( cfg );
+				return $"'{cfg.GameKey}' aktualisiert: {prop} = {val} (config.yml gespeichert).";
 			}
 			case "enable":
 			case "disable":
@@ -112,7 +206,7 @@ public static class AdminCommandSystem
 				return $"Alle Module, config.yml, Maps ({MapYamlStorage.AllMaps.Count}) und Lobbies ({MapYamlStorage.AllLobbies.Count}) neu geladen!";
 			}
 			default:
-				return "Nutzung: /game <list|enable|disable|addmap|removemap|reload>";
+				return "Nutzung: /game <list|info|maps|enable|disable|start|set|addmap|removemap|reload>";
 		}
 	}
 
