@@ -85,6 +85,8 @@ public sealed class ArenaBuilder : Component
 	public MinigameId BuiltGame { get; private set; } = MinigameId.None;
 	public MapId BuiltMap { get; private set; } = MapId.HubPlaza;
 	public string BuiltCustomMapPath { get; private set; } = string.Empty;
+	public string BuiltYamlPayload { get; private set; } = string.Empty;
+	public string BuiltLobbyPayload { get; private set; } = string.Empty;
 	public int BuiltRevision { get; private set; } = -1;
 	public float ActiveKillZ { get; private set; } = -175f;
 	public static float CurrentKillZ => Instance.IsValid() ? Instance.ActiveKillZ : -175f;
@@ -160,20 +162,29 @@ public sealed class ArenaBuilder : Component
 			return;
 
 		var targetCustomPath = gm.ActiveCustomMapPath ?? string.Empty;
-		if ( BuiltGame != gm.ActiveArenaGame || BuiltMap != gm.ActiveMap || BuiltCustomMapPath != targetCustomPath || BuiltRevision != gm.ArenaRevision )
+		var targetYamlPayload = gm.ActiveCustomMapPayload ?? string.Empty;
+		var targetLobbyPayload = gm.ActiveLobbyYamlPayload ?? string.Empty;
+		if ( BuiltGame != gm.ActiveArenaGame
+			|| BuiltMap != gm.ActiveMap
+			|| BuiltCustomMapPath != targetCustomPath
+			|| BuiltYamlPayload != targetYamlPayload
+			|| BuiltLobbyPayload != targetLobbyPayload
+			|| BuiltRevision != gm.ArenaRevision )
 		{
-			RebuildArena( gm.ActiveArenaGame, gm.ActiveMap, targetCustomPath, gm.ArenaSeed, gm.ArenaRevision );
+			RebuildArena( gm.ActiveArenaGame, gm.ActiveMap, targetCustomPath, gm.ArenaSeed, gm.ArenaRevision, targetYamlPayload, targetLobbyPayload );
 		}
 
 		UpdateDynamicVisuals( gm );
 		UpdateChaosLighting( gm );
 	}
 
-	public void RebuildArena( MinigameId game, MapId map, string customMapPath, int seed, int revision )
+	public void RebuildArena( MinigameId game, MapId map, string customMapPath, int seed, int revision, string yamlPayload = "", string lobbyYamlPayload = "" )
 	{
 		BuiltGame = game;
 		BuiltMap = map;
 		BuiltCustomMapPath = customMapPath ?? string.Empty;
+		BuiltYamlPayload = yamlPayload ?? string.Empty;
+		BuiltLobbyPayload = lobbyYamlPayload ?? string.Empty;
 		BuiltRevision = revision;
 		ActiveKillZ = -175f;
 		_activeSunColor = _defaultSunColor;
@@ -200,7 +211,27 @@ public sealed class ArenaBuilder : Component
 		_arenaRoot = new GameObject( true, $"DynamicArena_{map}_{game}" );
 		_arenaRoot.NetworkMode = NetworkMode.Never;
 
-		// Check if a Custom Map Prefab or Custom Lobby Prefab should be loaded
+		// 1. Custom YAML Lobby when in HubPlaza
+		if ( map == MapId.HubPlaza && string.IsNullOrWhiteSpace( BuiltCustomMapPath ) && !string.IsNullOrWhiteSpace( BuiltLobbyPayload ) )
+		{
+			if ( BuildYamlLobby( BuiltLobbyPayload ) )
+			{
+				ApplyActiveSunLighting();
+				return;
+			}
+		}
+
+		// 2. Custom YAML Arena Map (yaml:map_id)
+		if ( BuiltCustomMapPath.StartsWith( "yaml:", StringComparison.OrdinalIgnoreCase ) && !string.IsNullOrWhiteSpace( BuiltYamlPayload ) )
+		{
+			if ( BuildYamlMap( BuiltYamlPayload, game ) )
+			{
+				ApplyActiveSunLighting();
+				return;
+			}
+		}
+
+		// 3. Check if a Custom Map Prefab or Custom Lobby Prefab should be loaded
 		var effectiveCustomPath = BuiltCustomMapPath;
 		if ( string.IsNullOrWhiteSpace( effectiveCustomPath ) && map == MapId.HubPlaza )
 		{
@@ -553,6 +584,249 @@ public sealed class ArenaBuilder : Component
 		}
 
 		return true;
+	}
+
+	// =========================================================================
+	// IN-GAME YAML MAP & MULTI-LOBBY BUILDER (Synced to all clients)
+	// =========================================================================
+	private bool BuildYamlMap( string yamlPayload, MinigameId game )
+	{
+		var data = MapYamlStorage.DeserializeMap( yamlPayload );
+		if ( data is null ) return false;
+
+		ActiveKillZ = data.VoidY;
+		var floorColor = ParseHexColor( data.FloorColor, new Color( 0.14f, 0.18f, 0.28f, 1f ) );
+
+		if ( data.FloorRadius > 10f )
+		{
+			var floorScale = (data.FloorRadius * 2f) / 50f;
+			SpawnBox( "YamlFloor", new Vector3( 0, 0, -25f ), new Vector3( floorScale, floorScale, 1f ), floorColor );
+		}
+
+		// Border (circle or box)
+		if ( data.BorderRadius > 50f )
+		{
+			if ( string.Equals( data.BorderShape, "box", StringComparison.OrdinalIgnoreCase ) )
+				BuildPerimeterWalls( data.BorderRadius, MathF.Max( 40f, data.BorderHeight ), new Color( 0.22f, 0.28f, 0.42f, 1f ) );
+			else
+				BuildCircleBorder( data.BorderRadius, MathF.Max( 40f, data.BorderHeight ), new Color( 0.22f, 0.30f, 0.46f, 1f ) );
+		}
+
+		// Custom Blocks / Platforms / Walls
+		for ( var i = 0; i < data.Blocks.Count; i++ )
+		{
+			var b = data.Blocks[i];
+			var blockObj = SpawnBox(
+				$"YamlBlock_{i}",
+				new Vector3( b.X, b.Y, b.Z ),
+				new Vector3( MathF.Max( 0.2f, b.SizeX / 50f ), MathF.Max( 0.2f, b.SizeY / 50f ), MathF.Max( 0.2f, b.SizeZ / 50f ) ),
+				ParseHexColor( b.ColorHex, new Color( 0.24f, 0.30f, 0.42f, 1f ) )
+			);
+			blockObj.WorldRotation = Rotation.FromYaw( b.Yaw );
+		}
+
+		// Spawn Points (plus visible cyan markers when in Edit Mode)
+		var isEditMode = GameHubManager.Instance?.IsEditMode == true;
+		for ( var i = 0; i < data.Spawns.Count; i++ )
+		{
+			var sp = data.Spawns[i];
+			var pos = new Vector3( sp.X, sp.Y, sp.Z );
+			SpawnPoints.Add( new Transform( pos, Rotation.FromYaw( sp.Yaw ), 1f ) );
+			if ( isEditMode )
+			{
+				SpawnVisualBox( $"EditSpawn_{i}", pos + Vector3.Up * 36f, new Vector3( 0.4f, 0.4f, 1.4f ), new Color( 0.1f, 0.92f, 1f, 0.85f ) );
+			}
+		}
+		if ( SpawnPoints.Count == 0 )
+			AddRingSpawns( 12, MathF.Min( 360f, MathF.Max( 180f, data.FloorRadius * 0.55f ) ), 24f );
+
+		// Zones & Game Elements
+		var cIdx = 0;
+		var tIdx = 0;
+		for ( var i = 0; i < data.Zones.Count; i++ )
+		{
+			var z = data.Zones[i];
+			var zPos = new Vector3( z.X, z.Y, z.Z );
+			switch ( z.Type )
+			{
+				case "hill":
+					HillLocations.Add( zPos );
+					if ( isEditMode )
+						SpawnVisualBox( $"EditHill_{i}", zPos + Vector3.Up * 12f, new Vector3( z.Radius / 25f, z.Radius / 25f, 0.16f ), new Color( 0.98f, 0.82f, 0.16f, 0.7f ) );
+					break;
+				case "coin":
+				case "diamond":
+				case "weapon":
+					if ( game == MinigameId.CoinRush || game == MinigameId.ChaosEvent || isEditMode )
+						SpawnSingleCoinSlot( cIdx++, zPos, z.Type == "diamond" );
+					break;
+				case "jumppad":
+					var launch = float.TryParse( z.Param, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lv ) ? lv : 680f;
+					SpawnJumpPad( $"YamlJumpPad_{i}", zPos, launch, MathF.Max( 120f, z.Radius ) );
+					break;
+				case "target":
+					SpawnTargetPlate( tIdx++, zPos, 70f, tIdx * 1.1f );
+					break;
+				case "cover":
+					SpawnBox( $"YamlCover_{i}", zPos + Vector3.Up * 42f, new Vector3( 2.8f, 0.8f, 1.7f ), new Color( 0.28f, 0.36f, 0.48f, 1f ) );
+					break;
+				case "bumper":
+					var bump = SpawnBox( $"YamlBumper_{i}", zPos + Vector3.Up * 26f, new Vector3( 1.8f, 1.8f, 1.0f ), new Color( 0.98f, 0.35f, 0.65f, 1f ) );
+					var pad = bump.AddComponent<HubJumpPad>();
+					pad.LaunchSpeed = 520f;
+					pad.TriggerRadius = MathF.Max( 75f, z.Radius );
+					break;
+			}
+		}
+
+		if ( HillLocations.Count == 0 )
+			HillLocations.Add( new Vector3( 0, 0, 8f ) );
+
+		SpawnHillAndCrownVisuals();
+
+		if ( (game == MinigameId.CoinRush || game == MinigameId.ChaosEvent) && CoinSlots.Count == 0 )
+		{
+			SpawnSingleCoinSlot( cIdx++, new Vector3( 0f, 0f, 12f ), true );
+			for ( var i = 0; i < Math.Min( SpawnPoints.Count, 12 ); i++ )
+				SpawnSingleCoinSlot( cIdx++, SpawnPoints[i].Position, i % 4 == 0 );
+		}
+
+		if ( game == MinigameId.SpinnerSweep )
+		{
+			SpinnerPivotLow = new GameObject( true, "SpinnerPivotLow" );
+			SpinnerPivotLow.SetParent( _arenaRoot, false );
+			SpinnerPivotLow.NetworkMode = NetworkMode.Never;
+			SpinnerPivotLow.WorldPosition = new Vector3( 0, 0, 24 );
+			SpawnVisualBox( "LowBeam", Vector3.Zero, new Vector3( 24.5f, 0.55f, 0.42f ), new Color( 1f, 0.14f, 0.24f, 1f ), SpinnerPivotLow );
+
+			SpinnerPivotHigh = new GameObject( false, "SpinnerPivotHigh" );
+			SpinnerPivotHigh.SetParent( _arenaRoot, false );
+			SpinnerPivotHigh.NetworkMode = NetworkMode.Never;
+			SpinnerPivotHigh.WorldPosition = new Vector3( 0, 0, 26 );
+			SpawnVisualBox( "SecondBeam", Vector3.Zero, new Vector3( 24.5f, 0.48f, 0.38f ), new Color( 1f, 0.58f, 0.12f, 1f ), SpinnerPivotHigh );
+		}
+
+		if ( game == MinigameId.FloorIsLava )
+			LavaPlane = SpawnVisualBox( "LavaPlane", new Vector3( 0, 0, -45 ), new Vector3( 44, 44, 0.4f ), new Color( 1f, 0.28f, 0.04f, 0.92f ) );
+
+		return true;
+	}
+
+	private bool BuildYamlLobby( string lobbyPayload )
+	{
+		var data = MapYamlStorage.DeserializeLobby( lobbyPayload );
+		if ( data is null ) return false;
+
+		ActiveKillZ = data.VoidY;
+		var floorColor = ParseHexColor( data.FloorColor, new Color( 0.12f, 0.16f, 0.26f, 1f ) );
+		if ( data.FloorRadius > 10f )
+		{
+			var floorScale = (data.FloorRadius * 2f) / 50f;
+			SpawnBox( "YamlLobbyFloor", new Vector3( 0, 0, -25f ), new Vector3( floorScale, floorScale, 1f ), floorColor );
+		}
+
+		if ( data.BorderRadius > 50f )
+			BuildCircleBorder( data.BorderRadius, 140f, new Color( 0.20f, 0.28f, 0.44f, 1f ) );
+
+		for ( var i = 0; i < data.Blocks.Count; i++ )
+		{
+			var b = data.Blocks[i];
+			var blockObj = SpawnBox(
+				$"YamlLobbyBlock_{i}",
+				new Vector3( b.X, b.Y, b.Z ),
+				new Vector3( MathF.Max( 0.2f, b.SizeX / 50f ), MathF.Max( 0.2f, b.SizeY / 50f ), MathF.Max( 0.2f, b.SizeZ / 50f ) ),
+				ParseHexColor( b.ColorHex, new Color( 0.24f, 0.30f, 0.44f, 1f ) )
+			);
+			blockObj.WorldRotation = Rotation.FromYaw( b.Yaw );
+		}
+
+		if ( data.VotePads.Count > 0 )
+		{
+			foreach ( var vpData in data.VotePads )
+			{
+				var pos = new Vector3( vpData.X, vpData.Y, vpData.Z );
+				var pad = SpawnBox(
+					vpData.IsWardrobe ? "YamlWardrobePad" : $"YamlVotePad_{vpData.SlotIndex}",
+					pos,
+					new Vector3( 4.0f, 4.0f, 0.24f ),
+					vpData.IsWardrobe ? new Color( 0.98f, 0.78f, 0.16f, 1f ) : new Color( 0.22f, 0.30f, 0.48f, 1f )
+				);
+				var vp = pad.AddComponent<VotingZonePad>();
+				vp.IsWardrobePad = vpData.IsWardrobe;
+				vp.SlotIndex = Math.Clamp( vpData.SlotIndex, 0, 3 );
+				vp.TriggerRadius = 110f;
+
+				var pLight = pad.AddComponent<PointLight>();
+				pLight.LightColor = vpData.IsWardrobe ? new Color( 1f, 0.82f, 0.18f, 1f ) : Color.Cyan;
+				pLight.Radius = 320f;
+				pLight.Shadows = false;
+
+				SpawnVoteSign(
+					vpData.IsWardrobe ? "YamlWardrobeSign" : $"YamlVoteSign_{vpData.SlotIndex}",
+					pos + new Vector3( 0f, 95f, 105f ),
+					vp.SlotIndex,
+					vpData.IsWardrobe
+				);
+			}
+		}
+		else
+		{
+			// Default 4 Vote Pads + Wardrobe if none placed yet
+			var padXs = new[] { -480f, -160f, 160f, 480f };
+			for ( var i = 0; i < 4; i++ )
+			{
+				var pos = new Vector3( padXs[i], 480f, 5f );
+				var pad = SpawnBox( $"YamlVotePad_{i}", pos, new Vector3( 4.0f, 4.0f, 0.22f ), new Color( 0.22f, 0.30f, 0.48f, 1f ) );
+				var vp = pad.AddComponent<VotingZonePad>();
+				vp.SlotIndex = i;
+				vp.TriggerRadius = 105f;
+				SpawnVoteSign( $"YamlVoteSign_{i}", pos + new Vector3( 0f, 95f, 105f ), i, false );
+			}
+			var wPos = new Vector3( 560f, -80f, 6f );
+			var wPad = SpawnBox( "YamlWardrobePad", wPos, new Vector3( 4.0f, 4.0f, 0.24f ), new Color( 0.98f, 0.78f, 0.16f, 1f ) );
+			var wp = wPad.AddComponent<VotingZonePad>();
+			wp.IsWardrobePad = true;
+			wp.TriggerRadius = 110f;
+			SpawnVoteSign( "YamlWardrobeSign", wPos + new Vector3( 95f, 0f, 105f ), 0, true );
+		}
+
+		for ( var i = 0; i < data.Spawns.Count; i++ )
+		{
+			var sp = data.Spawns[i];
+			SpawnPoints.Add( new Transform( new Vector3( sp.X, sp.Y, sp.Z ), Rotation.FromYaw( sp.Yaw ), 1f ) );
+		}
+		if ( SpawnPoints.Count == 0 )
+			AddRingSpawns( 12, 320f, 16f );
+
+		return true;
+	}
+
+	private void BuildCircleBorder( float radius, float height, Color tint )
+	{
+		const int segments = 24;
+		var circumference = 2f * MathF.PI * radius;
+		var segLen = (circumference / segments) * 1.08f;
+		for ( var i = 0; i < segments; i++ )
+		{
+			var angle = (i / (float)segments) * MathF.PI * 2f;
+			var pos = new Vector3( MathF.Cos( angle ) * radius, MathF.Sin( angle ) * radius, height * 0.45f );
+			var wall = SpawnBox( $"BorderSeg_{i}", pos, new Vector3( 0.7f, segLen / 50f, height / 50f ), tint );
+			wall.WorldRotation = Rotation.FromYaw( angle * (180f / MathF.PI) );
+		}
+	}
+
+	private static Color ParseHexColor( string hex, Color fallback )
+	{
+		if ( string.IsNullOrWhiteSpace( hex ) ) return fallback;
+		var h = hex.Trim().TrimStart( '#' );
+		if ( h.Length != 6 ) return fallback;
+		if ( int.TryParse( h.Substring( 0, 2 ), System.Globalization.NumberStyles.HexNumber, null, out var r )
+			&& int.TryParse( h.Substring( 2, 2 ), System.Globalization.NumberStyles.HexNumber, null, out var g )
+			&& int.TryParse( h.Substring( 4, 2 ), System.Globalization.NumberStyles.HexNumber, null, out var b ) )
+		{
+			return new Color( r / 255f, g / 255f, b / 255f, 1f );
+		}
+		return fallback;
 	}
 
 	private void SpawnSingleCoinSlot( int index, Vector3 pos, bool isDiamond )

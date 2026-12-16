@@ -102,6 +102,10 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	[Sync( SyncFlags.FromHost )] public int AliveInRoundCount { get; set; }
 	[Sync( SyncFlags.FromHost )] public int TotalPlayerCount { get; set; }
 	[Sync( SyncFlags.FromHost )] public int BotCount { get; set; }
+	[Sync( SyncFlags.FromHost )] public string ActiveCustomMapPayload { get; set; } = string.Empty;
+	[Sync( SyncFlags.FromHost )] public string ActiveLobbyYamlPayload { get; set; } = string.Empty;
+	[Sync( SyncFlags.FromHost )] public bool IsEditMode { get; set; }
+	[Sync( SyncFlags.FromHost )] public string LastAdminFeedback { get; set; } = string.Empty;
 
 	private readonly Dictionary<MinigameId, IMinigameMode> _modes = new();
 	private readonly Dictionary<string, PlayerProfileData> _profiles = new();
@@ -139,32 +143,21 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 
 	private void RegisterModes()
 	{
-		IMinigameMode[] all =
+		ModuleRegistry.ReloadAll();
+		_modes.Clear();
+		foreach ( var kv in ModuleRegistry.All )
 		{
-			// Classic 10 Minigames
-			new BombTagMode(),
-			new FloorIsLavaMode(),
-			new ColorPanicMode(),
-			new TileDropMode(),
-			new RedLightGreenLightMode(),
-			new KingOfTheHillMode(),
-			new CrownChaseMode(),
-			new SumoRingMode(),
-			new CoinRushMode(),
-			new SpinnerSweepMode(),
-			// 8 New PvP, Weapon & Chaos Minigames
-			new SniperDuelMode(),
-			new SplatPaintMode(),
-			new ChaosEventMode(),
-			new ShrinkingLMSMode(),
-			new OneInTheChamberMode(),
-			new GunGameSprintMode(),
-			new LaserTagMode(),
-			new BumperArenaMode()
-		};
+			_modes[kv.Key] = kv.Value.Instance;
+		}
 
-		foreach ( var m in all )
-			_modes[m.Id] = m;
+		if ( Networking.IsHost || !Networking.IsActive )
+		{
+			GamesPerCycle = ModuleConfigStore.Engine.GamesPerCycle;
+			VoteDuration = ModuleConfigStore.Engine.VoteDuration;
+			GameBlockDuration = ModuleConfigStore.Engine.GameBlockDuration;
+			MinPlayersToStart = ModuleConfigStore.Engine.MinPlayersToStart;
+			ApplyActiveLobbyFromConfig();
+		}
 	}
 
 	protected override async Task OnLoad()
@@ -337,11 +330,21 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		SetBanner( "ABSTIMMUNG: WÄHLE MINIGAME + MAP!", 2.5f );
 	}
 
+	public void RefreshVotingOptions() => PopulateVoteOptions();
+
 	private void PopulateVoteOptions()
 	{
 		CustomMapRegistry.Refresh( CustomMaps, CustomLobbyPrefab, AutoDiscoverCustomMaps );
+		ModuleRegistry.EnsureInitialized();
 
-		var unplayed = MinigameCatalog.All
+		var enabledPool = MinigameCatalog.All
+			.Where( m => ModuleRegistry.IsEnabled( m.Id ) )
+			.ToList();
+
+		if ( enabledPool.Count == 0 )
+			enabledPool = MinigameCatalog.All.ToList();
+
+		var unplayed = enabledPool
 			.Where( m => !IsGamePlayed( m.Id ) )
 			.OrderBy( _ => Random.Shared.Int( 0, 10000 ) )
 			.Take( 4 )
@@ -350,16 +353,16 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		if ( unplayed.Count == 0 )
 		{
 			PlayedGamesBitmask = 0;
-			unplayed = MinigameCatalog.All.OrderBy( _ => Random.Shared.Int( 0, 10000 ) ).Take( 4 ).ToList();
+			unplayed = enabledPool.OrderBy( _ => Random.Shared.Int( 0, 10000 ) ).Take( 4 ).ToList();
 		}
 
 		(MapId Map, string CustomPath) PickMapOrCustom( MinigameId game )
 		{
-			var customs = CustomMapRegistry.GetCompatibleForGame( game ).ToList();
-			if ( customs.Count > 0 && Random.Shared.Float( 0f, 1f ) < 0.55f )
+			var maps = ModuleRegistry.GetMapsForGame( game );
+			if ( maps.Count > 0 )
 			{
-				var chosenCustom = Random.Shared.FromList( customs );
-				return (MinigameCatalog.PickMapForGame( game ), chosenCustom.ResourcePath);
+				var picked = Random.Shared.FromList( maps );
+				return (picked.Map, picked.CustomSpec);
 			}
 			return (MinigameCatalog.PickMapForGame( game ), string.Empty);
 		}
@@ -837,15 +840,74 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		ActiveArenaGame = game;
 		ActiveMap = map;
 		ActiveCustomMapPath = customMapPath ?? string.Empty;
+		IsEditMode = false;
+
+		if ( ActiveCustomMapPath.StartsWith( "yaml:", StringComparison.OrdinalIgnoreCase ) )
+		{
+			var yMap = MapYamlStorage.GetMap( ActiveCustomMapPath );
+			ActiveCustomMapPayload = yMap is not null ? MapYamlStorage.SerializeMap( yMap ) : string.Empty;
+		}
+		else
+		{
+			ActiveCustomMapPayload = string.Empty;
+		}
+
 		ArenaSeed = Random.Shared.Int( 1000, 999999 );
 		ArenaRevision++;
-		ArenaBuilder.Instance?.RebuildArena( ActiveArenaGame, ActiveMap, ActiveCustomMapPath, ArenaSeed, ArenaRevision );
+		ArenaBuilder.Instance?.RebuildArena( ActiveArenaGame, ActiveMap, ActiveCustomMapPath, ArenaSeed, ArenaRevision, ActiveCustomMapPayload, ActiveLobbyYamlPayload );
+	}
+
+	public void ApplyActiveLobbyFromConfig()
+	{
+		var lobbyId = ModuleConfigStore.Engine.ActiveLobbyId;
+		if ( !string.IsNullOrWhiteSpace( lobbyId ) && !lobbyId.Equals( "default", StringComparison.OrdinalIgnoreCase ) )
+		{
+			var yLobby = MapYamlStorage.GetLobby( lobbyId );
+			ActiveLobbyYamlPayload = yLobby is not null ? MapYamlStorage.SerializeLobby( yLobby ) : string.Empty;
+		}
+		else
+		{
+			ActiveLobbyYamlPayload = string.Empty;
+		}
+
+		if ( ActiveMap == MapId.HubPlaza && string.IsNullOrWhiteSpace( ActiveCustomMapPath ) )
+		{
+			ArenaRevision++;
+			ArenaBuilder.Instance?.RebuildArena( ActiveArenaGame, ActiveMap, ActiveCustomMapPath, ArenaSeed, ArenaRevision, ActiveCustomMapPayload, ActiveLobbyYamlPayload );
+		}
+	}
+
+	public void ForceYamlMapPreview( YamlMapData map, MinigameId game, bool editMode )
+	{
+		if ( map is null ) return;
+		ActiveArenaGame = game;
+		ActiveMap = MapId.HubPlaza;
+		ActiveCustomMapPath = $"yaml:{map.Id}";
+		ActiveCustomMapPayload = MapYamlStorage.SerializeMap( map );
+		IsEditMode = editMode;
+		ArenaRevision++;
+		ArenaBuilder.Instance?.RebuildArena( ActiveArenaGame, ActiveMap, ActiveCustomMapPath, ArenaSeed, ArenaRevision, ActiveCustomMapPayload, ActiveLobbyYamlPayload );
+		if ( editMode )
+			SetBanner( $"EDIT-MODUS: {map.Name} ({map.Spawns.Count} Spawns, {map.Zones.Count} Zonen, {map.Blocks.Count} Blöcke)", 4.0f );
+	}
+
+	public void ExitEditMode()
+	{
+		IsEditMode = false;
+		SwitchArena( MinigameId.None, MapId.HubPlaza );
+		RespawnPlayers( GetAllPlayers() );
 	}
 
 	public MapInfo GetMapDisplayInfo( MapId map, string customMapPath )
 	{
 		if ( !string.IsNullOrWhiteSpace( customMapPath ) )
 		{
+			if ( customMapPath.StartsWith( "yaml:", StringComparison.OrdinalIgnoreCase ) )
+			{
+				var yMap = MapYamlStorage.GetMap( customMapPath );
+				if ( yMap is not null )
+					return new MapInfo( map, yMap.Name, $"YAML Map · {yMap.Spawns.Count} Spawns · {yMap.Zones.Count} Zonen", "#38bdf8" );
+			}
 			var custom = CustomMapRegistry.Find( customMapPath );
 			if ( custom is not null )
 				return new MapInfo( map, custom.Title, custom.Theme, custom.AccentHex );
@@ -853,6 +915,14 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 
 		if ( map == MapId.HubPlaza )
 		{
+			var lobbyId = ModuleConfigStore.Engine.ActiveLobbyId;
+			if ( !string.IsNullOrWhiteSpace( lobbyId ) && !lobbyId.Equals( "default", StringComparison.OrdinalIgnoreCase ) )
+			{
+				var yLobby = MapYamlStorage.GetLobby( lobbyId );
+				if ( yLobby is not null )
+					return new MapInfo( MapId.HubPlaza, yLobby.Name, "Custom YAML Lobby", "#38bdf8" );
+			}
+
 			var customLobby = CustomMapRegistry.GetCustomLobby( CustomLobbyPrefab );
 			if ( customLobby is not null )
 				return new MapInfo( MapId.HubPlaza, customLobby.Title, customLobby.Theme, customLobby.AccentHex );
@@ -1331,4 +1401,39 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 
 	[ConCmd( "hub_playcustom", Help = "Startet eine Custom Map per Index + optional Minigame-ID (z.B. 'hub_playcustom 1 17')." )]
 	public static void ConCmdPlayCustom( int mapIndex, int gameId = 0 ) => Instance?.RequestForceCustomMap( mapIndex, gameId );
+
+	[Rpc.Host]
+	public void SubmitAdminCommand( string rawCommand )
+	{
+		if ( !Networking.IsHost ) return;
+		var caller = Rpc.Caller;
+		var actor = caller is not null ? GetAllPlayers().FirstOrDefault( p => p.Network.Owner == caller ) : null;
+		var result = AdminCommandSystem.Execute( this, caller, actor, rawCommand );
+		LastAdminFeedback = result;
+		Log.Info( $"[SidetronAdmin] {result}" );
+	}
+
+	[ConCmd( "hub_cmd", Help = "Führt einen Sidetron Admin-Befehl aus (z.B. 'hub_cmd /map create arena1')." )]
+	public static void ConCmdAdminExec( string command )
+	{
+		if ( Instance is null || !Instance.IsValid() ) return;
+		if ( Networking.IsHost || !Networking.IsActive )
+		{
+			var result = AdminCommandSystem.Execute( Instance, null, null, command );
+			Instance.LastAdminFeedback = result;
+			Log.Info( result );
+		}
+		else
+		{
+			Instance.SubmitAdminCommand( command );
+		}
+	}
+
+	[ConCmd( "hub_admin_add", Help = "Fügt eine SteamID64 als Server-Admin hinzu (Server-Konsole)." )]
+	public static void ConCmdAdminAdd( string steamId64 )
+	{
+		if ( !Networking.IsHost && Networking.IsActive ) return;
+		var res = AdminCommandSystem.Execute( Instance, null, null, $"/admin add {steamId64}" );
+		Log.Info( res );
+	}
 }

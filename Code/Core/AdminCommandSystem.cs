@@ -1,0 +1,506 @@
+using System.Globalization;
+using System.Text;
+
+namespace SidetronGameHub;
+
+/// <summary>
+/// In-game & console Admin Command System for managing modular games (/game),
+/// live-building custom maps (/map), and switching/building multiple lobbies (/lobby).
+/// </summary>
+public static class AdminCommandSystem
+{
+	private static YamlMapData _editingMap;
+	private static YamlLobbyData _editingLobby;
+	private static readonly Stack<string> _undoHistory = new(); // "map:spawn" | "map:zone" | "map:block" | "lobby:..."
+
+	public static bool IsAdmin( Connection caller )
+	{
+		if ( caller is null ) return true; // Dedicated server console
+		if ( caller.IsHost ) return true;
+		var steamId = caller.SteamId.ToString();
+		return !string.IsNullOrEmpty( steamId ) && ModuleConfigStore.AdminSteamIds.Contains( steamId );
+	}
+
+	public static string Execute( GameHubManager gm, Connection caller, HubPlayer actor, string raw )
+	{
+		if ( !IsAdmin( caller ) )
+			return "Keine Admin-Berechtigung. Nutze 'hub_admin_add <SteamID64>' in der Server-Konsole.";
+
+		if ( string.IsNullOrWhiteSpace( raw ) )
+			return GetHelpText();
+
+		var trimmed = raw.Trim();
+		if ( trimmed.StartsWith( '/' ) )
+			trimmed = trimmed.Substring( 1 );
+
+		var parts = SplitArgs( trimmed );
+		if ( parts.Count == 0 )
+			return GetHelpText();
+
+		var root = parts[0].ToLowerInvariant();
+		return root switch
+		{
+			"help" or "?" => GetHelpText(),
+			"game" or "module" => HandleGameCommand( gm, parts ),
+			"map" => HandleMapCommand( gm, actor, parts ),
+			"lobby" => HandleLobbyCommand( gm, actor, parts ),
+			"admin" => HandleAdminCommand( parts ),
+			_ => $"Unbekannter Befehl '{root}'. Tippe /help für alle Befehle."
+		};
+	}
+
+	private static string HandleGameCommand( GameHubManager gm, List<string> args )
+	{
+		if ( args.Count < 2 )
+			return "Nutzung: /game <list|enable|disable|addmap|removemap|reload>";
+
+		var sub = args[1].ToLowerInvariant();
+		switch ( sub )
+		{
+			case "list":
+			{
+				ModuleRegistry.EnsureInitialized();
+				var sb = new StringBuilder();
+				sb.AppendLine( "=== Sidetron Game Module ===" );
+				foreach ( var mod in ModuleRegistry.All.Values.OrderBy( m => (int)m.Id ) )
+				{
+					var state = mod.Config.Enabled ? "ON " : "OFF";
+					sb.AppendLine( $"[{(int)mod.Id:00}] [{state}] {mod.Config.GameKey} ({mod.Config.DisplayName}) - {mod.Config.Maps.Count} Maps" );
+				}
+				return sb.ToString().TrimEnd();
+			}
+			case "enable":
+			case "disable":
+			{
+				if ( args.Count < 3 )
+					return $"Nutzung: /game {sub} <game_key|id> (z.B. crown_chase)";
+				var gid = ModuleConfigStore.ParseGameId( args[2] );
+				if ( gid == MinigameId.None )
+					return $"Unbekanntes Spiel '{args[2]}'. Nutze /game list.";
+				var on = sub == "enable";
+				ModuleRegistry.SetEnabled( gid, on );
+				if ( gm.IsValid() && gm.Phase == HubPhase.Voting )
+					gm.RefreshVotingOptions();
+				return $"Spiel '{ModuleConfigStore.GetGameKey( gid )}' ist jetzt {(on ? "AKTIVIERT" : "DEAKTIVIERT")} (config.yml gespeichert).";
+			}
+			case "addmap":
+			case "removemap":
+			{
+				if ( args.Count < 4 )
+					return $"Nutzung: /game {sub} <game_key|id> <map_id>";
+				var gid = ModuleConfigStore.ParseGameId( args[2] );
+				if ( gid == MinigameId.None )
+					return $"Unbekanntes Spiel '{args[2]}'.";
+				var mapSpec = args[3].Trim();
+				if ( !mapSpec.StartsWith( "builtin:", StringComparison.OrdinalIgnoreCase ) && !mapSpec.StartsWith( "yaml:", StringComparison.OrdinalIgnoreCase ) )
+				{
+					if ( Enum.TryParse<MapId>( mapSpec, true, out var bm ) )
+						mapSpec = $"builtin:{bm}";
+					else
+						mapSpec = $"yaml:{MapYamlStorage.SanitizeId( mapSpec )}";
+				}
+				var ok = sub == "addmap" ? ModuleRegistry.AddMap( gid, mapSpec ) : ModuleRegistry.RemoveMap( gid, mapSpec );
+				return ok
+					? $"Map '{mapSpec}' bei '{ModuleConfigStore.GetGameKey( gid )}' {(sub == "addmap" ? "hinzugefügt" : "entfernt")}."
+					: $"Konnte Map '{mapSpec}' nicht ändern.";
+			}
+			case "reload":
+			{
+				ModuleRegistry.ReloadAll();
+				if ( gm.IsValid() )
+					gm.ApplyActiveLobbyFromConfig();
+				return $"Alle Module, config.yml, Maps ({MapYamlStorage.AllMaps.Count}) und Lobbies ({MapYamlStorage.AllLobbies.Count}) neu geladen!";
+			}
+			default:
+				return "Nutzung: /game <list|enable|disable|addmap|removemap|reload>";
+		}
+	}
+
+	private static string HandleMapCommand( GameHubManager gm, HubPlayer actor, List<string> args )
+	{
+		if ( args.Count < 2 )
+			return "Nutzung: /map <create|edit|load|addspawn|setborder|setfloor|setvoid|addzone|addblock|undo|bind|save|done|list|delete>";
+
+		var sub = args[1].ToLowerInvariant();
+		switch ( sub )
+		{
+			case "list":
+			{
+				var sb = new StringBuilder();
+				sb.AppendLine( "=== YAML Custom Maps ===" );
+				if ( MapYamlStorage.AllMaps.Count == 0 )
+					sb.AppendLine( "(Noch keine YAML-Maps erstellt — nutze: /map create meine_map)" );
+				foreach ( var m in MapYamlStorage.AllMaps.OrderBy( x => x.Id ) )
+				{
+					var gamesStr = m.Games.Count > 0 ? string.Join( ", ", m.Games.Select( ModuleConfigStore.GetGameKey ) ) : "alle";
+					sb.AppendLine( $"- {m.Id} ('{m.Name}') | Spawns:{m.Spawns.Count} Zones:{m.Zones.Count} Blocks:{m.Blocks.Count} | Spiele: {gamesStr}" );
+				}
+				return sb.ToString().TrimEnd();
+			}
+			case "create":
+			{
+				if ( args.Count < 3 )
+					return "Nutzung: /map create <id> [Anzeigename]";
+				var id = MapYamlStorage.SanitizeId( args[2] );
+				var name = args.Count >= 4 ? string.Join( " ", args.Skip( 3 ) ) : id;
+				_editingLobby = null;
+				_editingMap = new YamlMapData { Id = id, Name = name };
+				_undoHistory.Clear();
+				MapYamlStorage.SaveMap( _editingMap );
+				PreviewEditingMap( gm );
+				return $"Neue Map '{id}' erstellt & Edit-Modus aktiv! Nutze /map addspawn, /map setborder, /map addzone, /map addblock, /map bind, /map save.";
+			}
+			case "edit":
+			{
+				if ( args.Count < 3 )
+					return "Nutzung: /map edit <id>";
+				var loaded = MapYamlStorage.GetMap( args[2] );
+				if ( loaded is null )
+					return $"Map '{args[2]}' nicht gefunden. Nutze /map list oder /map create {args[2]}.";
+				_editingLobby = null;
+				_editingMap = loaded;
+				_undoHistory.Clear();
+				PreviewEditingMap( gm );
+				return $"Edit-Modus für Map '{_editingMap.Id}' aktiv!";
+			}
+			case "load":
+			case "preview":
+			{
+				if ( args.Count < 3 )
+					return "Nutzung: /map load <id> [game_key]";
+				var loaded = MapYamlStorage.GetMap( args[2] );
+				if ( loaded is null )
+					return $"YAML-Map '{args[2]}' nicht gefunden.";
+				var game = args.Count >= 4 ? ModuleConfigStore.ParseGameId( args[3] ) : (loaded.Games.FirstOrDefault());
+				if ( game == MinigameId.None ) game = MinigameId.BombTag;
+				gm?.ForceYamlMapPreview( loaded, game, editMode: false );
+				return $"Map '{loaded.Id}' mit Spiel '{ModuleConfigStore.GetGameKey( game )}' geladen!";
+			}
+			case "addspawn":
+			{
+				if ( _editingMap is null )
+					return "Kein Map-Edit-Modus aktiv. Nutze zuerst /map create <id> oder /map edit <id>.";
+				var pos = actor.IsValid() ? actor.WorldPosition : new Vector3( 0, 0, 24 );
+				var yaw = actor.IsValid() ? actor.LookYaw : 0f;
+				_editingMap.Spawns.Add( new YamlSpawnPoint { X = pos.x, Y = pos.y, Z = pos.z + 8f, Yaw = yaw } );
+				_undoHistory.Push( "map:spawn" );
+				MapYamlStorage.SaveMap( _editingMap );
+				PreviewEditingMap( gm );
+				return $"Spawn #{_editingMap.Spawns.Count} gesetzt bei ({pos.x:0}, {pos.y:0}, {pos.z:0}).";
+			}
+			case "setborder":
+			{
+				if ( _editingMap is null ) return "Kein Map-Edit-Modus aktiv.";
+				if ( args.Count < 3 || !float.TryParse( args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var rad ) )
+					return "Nutzung: /map setborder <radius> [circle|box]";
+				_editingMap.BorderRadius = Math.Clamp( rad, 150f, 3500f );
+				if ( args.Count >= 4 && (args[3].Equals( "box", StringComparison.OrdinalIgnoreCase ) || args[3].Equals( "circle", StringComparison.OrdinalIgnoreCase )) )
+					_editingMap.BorderShape = args[3].ToLowerInvariant();
+				MapYamlStorage.SaveMap( _editingMap );
+				PreviewEditingMap( gm );
+				return $"Border auf {_editingMap.BorderShape} Radius {_editingMap.BorderRadius:0} gesetzt.";
+			}
+			case "setfloor":
+			{
+				if ( _editingMap is null ) return "Kein Map-Edit-Modus aktiv.";
+				if ( args.Count < 3 || !float.TryParse( args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var rad ) )
+					return "Nutzung: /map setfloor <radius> [#hexcolor]";
+				_editingMap.FloorRadius = Math.Clamp( rad, 0f, 3500f );
+				if ( args.Count >= 4 ) _editingMap.FloorColor = args[3];
+				MapYamlStorage.SaveMap( _editingMap );
+				PreviewEditingMap( gm );
+				return $"Boden auf Radius {_editingMap.FloorRadius:0} ({_editingMap.FloorColor}) gesetzt.";
+			}
+			case "setvoid":
+			{
+				if ( _editingMap is null ) return "Kein Map-Edit-Modus aktiv.";
+				if ( args.Count < 3 || !float.TryParse( args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var y ) )
+					return "Nutzung: /map setvoid <hoehe_z> (z.B. -180)";
+				_editingMap.VoidY = y;
+				MapYamlStorage.SaveMap( _editingMap );
+				PreviewEditingMap( gm );
+				return $"Void-Tod-Höhe auf Z={y:0} gesetzt.";
+			}
+			case "addzone":
+			{
+				if ( _editingMap is null ) return "Kein Map-Edit-Modus aktiv.";
+				if ( args.Count < 3 )
+					return "Nutzung: /map addzone <hill|coin|diamond|jumppad|target|cover|bumper|weapon> [radius] [param]";
+				var zType = args[2].Trim().ToLowerInvariant();
+				var rad = args.Count >= 4 && float.TryParse( args[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var r ) ? r : 140f;
+				var param = args.Count >= 5 ? args[4] : string.Empty;
+				var pos = actor.IsValid() ? actor.WorldPosition : Vector3.Zero;
+				_editingMap.Zones.Add( new YamlZone { Type = zType, X = pos.x, Y = pos.y, Z = pos.z, Radius = rad, Param = param } );
+				_undoHistory.Push( "map:zone" );
+				MapYamlStorage.SaveMap( _editingMap );
+				PreviewEditingMap( gm );
+				return $"Zone '{zType}' (Radius {rad:0}) platziert!";
+			}
+			case "addblock":
+			{
+				if ( _editingMap is null ) return "Kein Map-Edit-Modus aktiv.";
+				var sx = args.Count >= 3 && float.TryParse( args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var x ) ? x : 180f;
+				var sy = args.Count >= 4 && float.TryParse( args[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var y ) ? y : 180f;
+				var sz = args.Count >= 5 && float.TryParse( args[4], NumberStyles.Float, CultureInfo.InvariantCulture, out var z ) ? z : 40f;
+				var hex = args.Count >= 6 ? args[5] : "#38bdf8";
+				var pos = actor.IsValid()
+					? actor.WorldPosition + Rotation.FromYaw( actor.LookYaw ).Forward * (MathF.Max( sx, 100f ) * 0.65f) + Vector3.Up * (sz * 0.5f)
+					: new Vector3( 0, 0, sz * 0.5f );
+				var yaw = actor.IsValid() ? actor.LookYaw : 0f;
+				_editingMap.Blocks.Add( new YamlBlock
+				{
+					X = pos.x, Y = pos.y, Z = pos.z,
+					SizeX = sx, SizeY = sy, SizeZ = sz,
+					Yaw = yaw, ColorHex = hex
+				} );
+				_undoHistory.Push( "map:block" );
+				MapYamlStorage.SaveMap( _editingMap );
+				PreviewEditingMap( gm );
+				return $"Block ({sx:0}x{sy:0}x{sz:0}) vor dir platziert!";
+			}
+			case "undo":
+			{
+				if ( _editingMap is null || _undoHistory.Count == 0 )
+					return "Nichts zum Rückgängigmachen.";
+				var last = _undoHistory.Pop();
+				if ( last == "map:spawn" && _editingMap.Spawns.Count > 0 ) _editingMap.Spawns.RemoveAt( _editingMap.Spawns.Count - 1 );
+				else if ( last == "map:zone" && _editingMap.Zones.Count > 0 ) _editingMap.Zones.RemoveAt( _editingMap.Zones.Count - 1 );
+				else if ( last == "map:block" && _editingMap.Blocks.Count > 0 ) _editingMap.Blocks.RemoveAt( _editingMap.Blocks.Count - 1 );
+				MapYamlStorage.SaveMap( _editingMap );
+				PreviewEditingMap( gm );
+				return $"Letztes Element ({last}) entfernt.";
+			}
+			case "bind":
+			{
+				if ( _editingMap is null ) return "Kein Map-Edit-Modus aktiv.";
+				if ( args.Count < 3 ) return "Nutzung: /map bind <game_key|id> (z.B. crown_chase)";
+				var gid = ModuleConfigStore.ParseGameId( args[2] );
+				if ( gid == MinigameId.None ) return $"Unbekanntes Spiel '{args[2]}'.";
+				if ( !_editingMap.Games.Contains( gid ) )
+					_editingMap.Games.Add( gid );
+				MapYamlStorage.SaveMap( _editingMap );
+				ModuleRegistry.AddMap( gid, $"yaml:{_editingMap.Id}" );
+				return $"Map '{_editingMap.Id}' für '{ModuleConfigStore.GetGameKey( gid )}' freigeschaltet & in config.yml eingetragen!";
+			}
+			case "save":
+			{
+				if ( _editingMap is null ) return "Kein Map-Edit-Modus aktiv.";
+				MapYamlStorage.SaveMap( _editingMap );
+				return $"Map '{_editingMap.Id}' gespeichert (sidetron_config/maps/{_editingMap.Id}.yml).";
+			}
+			case "done":
+			{
+				if ( _editingMap is not null )
+					MapYamlStorage.SaveMap( _editingMap );
+				var savedId = _editingMap?.Id ?? string.Empty;
+				_editingMap = null;
+				gm?.ExitEditMode();
+				return $"Edit-Modus beendet & Map '{savedId}' gespeichert. Zurück in der Lobby!";
+			}
+			case "delete":
+			{
+				if ( args.Count < 3 ) return "Nutzung: /map delete <id>";
+				var ok = MapYamlStorage.DeleteMap( args[2] );
+				return ok ? $"Map '{args[2]}' gelöscht." : $"Map '{args[2]}' nicht gefunden.";
+			}
+			default:
+				return "Unbekannter /map Unterbefehl. Nutze /help.";
+		}
+	}
+
+	private static string HandleLobbyCommand( GameHubManager gm, HubPlayer actor, List<string> args )
+	{
+		if ( args.Count < 2 )
+			return "Nutzung: /lobby <list|create|edit|addspawn|addpad|addblock|setborder|setfloor|setvoid|save|done|switch>";
+
+		var sub = args[1].ToLowerInvariant();
+		switch ( sub )
+		{
+			case "list":
+			{
+				var sb = new StringBuilder();
+				sb.AppendLine( $"=== Lobbies (Aktiv: {ModuleConfigStore.Engine.ActiveLobbyId}) ===" );
+				sb.AppendLine( "- default (Standard Sidetron Hub Plaza)" );
+				foreach ( var l in MapYamlStorage.AllLobbies.OrderBy( x => x.Id ) )
+					sb.AppendLine( $"- {l.Id} ('{l.Name}') | Spawns:{l.Spawns.Count} Pads:{l.VotePads.Count} Blocks:{l.Blocks.Count}" );
+				return sb.ToString().TrimEnd();
+			}
+			case "create":
+			{
+				if ( args.Count < 3 ) return "Nutzung: /lobby create <id> [Name]";
+				var id = MapYamlStorage.SanitizeId( args[2] );
+				var name = args.Count >= 4 ? string.Join( " ", args.Skip( 3 ) ) : id;
+				_editingMap = null;
+				_editingLobby = new YamlLobbyData { Id = id, Name = name };
+				MapYamlStorage.SaveLobby( _editingLobby );
+				ModuleConfigStore.Engine.ActiveLobbyId = id;
+				ModuleConfigStore.SaveEngine();
+				gm?.ApplyActiveLobbyFromConfig();
+				return $"Neue Lobby '{id}' erstellt & aktiviert!";
+			}
+			case "edit":
+			{
+				if ( args.Count < 3 ) return "Nutzung: /lobby edit <id>";
+				var loaded = MapYamlStorage.GetLobby( args[2] );
+				if ( loaded is null ) return $"Lobby '{args[2]}' nicht gefunden.";
+				_editingMap = null;
+				_editingLobby = loaded;
+				ModuleConfigStore.Engine.ActiveLobbyId = loaded.Id;
+				ModuleConfigStore.SaveEngine();
+				gm?.ApplyActiveLobbyFromConfig();
+				return $"Lobby '{loaded.Id}' im Edit-Modus geladen!";
+			}
+			case "addspawn":
+			{
+				if ( _editingLobby is null ) return "Kein Lobby-Edit-Modus aktiv (/lobby create oder /lobby edit).";
+				var pos = actor.IsValid() ? actor.WorldPosition : new Vector3( 0, 0, 20 );
+				var yaw = actor.IsValid() ? actor.LookYaw : 0f;
+				_editingLobby.Spawns.Add( new YamlSpawnPoint { X = pos.x, Y = pos.y, Z = pos.z + 8f, Yaw = yaw } );
+				MapYamlStorage.SaveLobby( _editingLobby );
+				gm?.ApplyActiveLobbyFromConfig();
+				return $"Lobby-Spawn #{_editingLobby.Spawns.Count} gesetzt!";
+			}
+			case "addpad":
+			{
+				if ( _editingLobby is null ) return "Kein Lobby-Edit-Modus aktiv.";
+				if ( args.Count < 3 ) return "Nutzung: /lobby addpad <0|1|2|3|wardrobe>";
+				var isWardrobe = args[2].Equals( "wardrobe", StringComparison.OrdinalIgnoreCase );
+				var slot = isWardrobe ? 0 : (int.TryParse( args[2], out var s ) ? Math.Clamp( s, 0, 3 ) : 0);
+				var pos = actor.IsValid() ? actor.WorldPosition : Vector3.Zero;
+				_editingLobby.VotePads.Add( new YamlVotePad { SlotIndex = slot, X = pos.x, Y = pos.y, Z = pos.z + 4f, IsWardrobe = isWardrobe } );
+				MapYamlStorage.SaveLobby( _editingLobby );
+				gm?.ApplyActiveLobbyFromConfig();
+				return isWardrobe ? "Garderoben-Podest platziert!" : $"Voting-Pad #{slot + 1} platziert!";
+			}
+			case "addblock":
+			{
+				if ( _editingLobby is null ) return "Kein Lobby-Edit-Modus aktiv.";
+				var sx = args.Count >= 3 && float.TryParse( args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var x ) ? x : 180f;
+				var sy = args.Count >= 4 && float.TryParse( args[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var y ) ? y : 180f;
+				var sz = args.Count >= 5 && float.TryParse( args[4], NumberStyles.Float, CultureInfo.InvariantCulture, out var z ) ? z : 40f;
+				var hex = args.Count >= 6 ? args[5] : "#38bdf8";
+				var pos = actor.IsValid()
+					? actor.WorldPosition + Rotation.FromYaw( actor.LookYaw ).Forward * (MathF.Max( sx, 100f ) * 0.65f) + Vector3.Up * (sz * 0.5f)
+					: new Vector3( 0, 0, sz * 0.5f );
+				var yaw = actor.IsValid() ? actor.LookYaw : 0f;
+				_editingLobby.Blocks.Add( new YamlBlock { X = pos.x, Y = pos.y, Z = pos.z, SizeX = sx, SizeY = sy, SizeZ = sz, Yaw = yaw, ColorHex = hex } );
+				MapYamlStorage.SaveLobby( _editingLobby );
+				gm?.ApplyActiveLobbyFromConfig();
+				return $"Lobby-Block ({sx:0}x{sy:0}x{sz:0}) platziert!";
+			}
+			case "setborder":
+			{
+				if ( _editingLobby is null ) return "Kein Lobby-Edit-Modus aktiv.";
+				if ( args.Count < 3 || !float.TryParse( args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var rad ) )
+					return "Nutzung: /lobby setborder <radius>";
+				_editingLobby.BorderRadius = Math.Clamp( rad, 200f, 3500f );
+				MapYamlStorage.SaveLobby( _editingLobby );
+				gm?.ApplyActiveLobbyFromConfig();
+				return $"Lobby-Border auf Radius {_editingLobby.BorderRadius:0} gesetzt.";
+			}
+			case "setfloor":
+			{
+				if ( _editingLobby is null ) return "Kein Lobby-Edit-Modus aktiv.";
+				if ( args.Count < 3 || !float.TryParse( args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var rad ) )
+					return "Nutzung: /lobby setfloor <radius> [#hexcolor]";
+				_editingLobby.FloorRadius = Math.Clamp( rad, 0f, 3500f );
+				if ( args.Count >= 4 ) _editingLobby.FloorColor = args[3];
+				MapYamlStorage.SaveLobby( _editingLobby );
+				gm?.ApplyActiveLobbyFromConfig();
+				return $"Lobby-Boden auf Radius {_editingLobby.FloorRadius:0} gesetzt.";
+			}
+			case "setvoid":
+			{
+				if ( _editingLobby is null ) return "Kein Lobby-Edit-Modus aktiv.";
+				if ( args.Count < 3 || !float.TryParse( args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var y ) )
+					return "Nutzung: /lobby setvoid <hoehe_z>";
+				_editingLobby.VoidY = y;
+				MapYamlStorage.SaveLobby( _editingLobby );
+				gm?.ApplyActiveLobbyFromConfig();
+				return $"Lobby Void-Höhe auf Z={y:0} gesetzt.";
+			}
+			case "save":
+			case "done":
+			{
+				if ( _editingLobby is null ) return "Kein Lobby-Edit-Modus aktiv.";
+				MapYamlStorage.SaveLobby( _editingLobby );
+				var id = _editingLobby.Id;
+				if ( sub == "done" ) _editingLobby = null;
+				return $"Lobby '{id}' gespeichert (sidetron_config/lobbies/{id}.yml)!";
+			}
+			case "switch":
+			{
+				if ( args.Count < 3 ) return "Nutzung: /lobby switch <id|default>";
+				var id = args[2].Trim();
+				if ( !id.Equals( "default", StringComparison.OrdinalIgnoreCase ) && MapYamlStorage.GetLobby( id ) is null )
+					return $"Lobby '{id}' nicht gefunden. Nutze /lobby list.";
+				ModuleConfigStore.Engine.ActiveLobbyId = id.Equals( "default", StringComparison.OrdinalIgnoreCase ) ? "default" : MapYamlStorage.SanitizeId( id );
+				ModuleConfigStore.SaveEngine();
+				gm?.ApplyActiveLobbyFromConfig();
+				return $"Aktive Lobby gewechselt auf '{ModuleConfigStore.Engine.ActiveLobbyId}'!";
+			}
+			default:
+				return "Unbekannter /lobby Unterbefehl. Nutze /help.";
+		}
+	}
+
+	private static string HandleAdminCommand( List<string> args )
+	{
+		if ( args.Count < 2 )
+			return "Nutzung: /admin <list|add|remove> [SteamID64]";
+
+		var sub = args[1].ToLowerInvariant();
+		if ( sub == "list" )
+			return $"Admins ({ModuleConfigStore.AdminSteamIds.Count}): {string.Join( ", ", ModuleConfigStore.AdminSteamIds )}";
+		if ( args.Count < 3 )
+			return $"Nutzung: /admin {sub} <SteamID64>";
+
+		var id = args[2].Trim();
+		if ( sub == "add" )
+		{
+			ModuleConfigStore.AdminSteamIds.Add( id );
+			ModuleConfigStore.SaveAdmins();
+			return $"Admin '{id}' hinzugefügt.";
+		}
+		if ( sub == "remove" )
+		{
+			ModuleConfigStore.AdminSteamIds.Remove( id );
+			ModuleConfigStore.SaveAdmins();
+			return $"Admin '{id}' entfernt.";
+		}
+		return "Nutzung: /admin <list|add|remove> [SteamID64]";
+	}
+
+	private static void PreviewEditingMap( GameHubManager gm )
+	{
+		if ( _editingMap is null || !gm.IsValid() ) return;
+		var game = _editingMap.Games.Count > 0 ? _editingMap.Games[0] : MinigameId.BombTag;
+		gm.ForceYamlMapPreview( _editingMap, game, editMode: true );
+	}
+
+	private static List<string> SplitArgs( string input )
+	{
+		var res = new List<string>();
+		var sb = new StringBuilder();
+		var inQuotes = false;
+		foreach ( var c in input )
+		{
+			if ( c == '"' ) { inQuotes = !inQuotes; continue; }
+			if ( char.IsWhiteSpace( c ) && !inQuotes )
+			{
+				if ( sb.Length > 0 ) { res.Add( sb.ToString() ); sb.Clear(); }
+			}
+			else sb.Append( c );
+		}
+		if ( sb.Length > 0 ) res.Add( sb.ToString() );
+		return res;
+	}
+
+	private static string GetHelpText() =>
+		"=== Sidetron Admin-Befehle ===\n" +
+		"/game list | enable <key> | disable <key> | addmap <key> <map> | reload\n" +
+		"/map create <id> [Name] | edit <id> | addspawn | setborder <r> [circle|box]\n" +
+		"/map setfloor <r> [#hex] | setvoid <z> | addzone <hill|coin|diamond|jumppad|target|cover|bumper>\n" +
+		"/map addblock <x> <y> <z> [#hex] | undo | bind <game_key> | save | done | list\n" +
+		"/lobby create <id> [Name] | edit <id> | addspawn | addpad <0-3|wardrobe> | switch <id|default>";
+}

@@ -577,18 +577,59 @@
 						</div>
 					</div>
 
-					@if ( isHost )
+					@if ( isHost || AdminCommandSystem.IsAdmin( Connection.Local ) )
 					{
 						<div class="host-admin">
-							<div class="btn primary" onclick="@(() => { HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick ); gm.RequestAddBot(); })">+ Bot</div>
-							@if ( gm.BotCount > 0 )
+							<div class="btn primary" onclick="@(() => { _showAdminConsole = !_showAdminConsole; })">Map / Admin (F2)</div>
+							@if ( isHost )
 							{
-								<div class="btn secondary" onclick="@(() => { HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick ); gm.RequestRemoveBot(); })">- Bot</div>
+								<div class="btn primary" onclick="@(() => { HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick ); gm.RequestAddBot(); })">+ Bot</div>
+								@if ( gm.BotCount > 0 )
+								{
+									<div class="btn secondary" onclick="@(() => { HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick ); gm.RequestRemoveBot(); })">- Bot</div>
+								}
+								<div class="btn danger" onclick="@(() => { HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick ); gm.RequestSkipToNextVote(); })">Nächstes Spiel / Vote</div>
 							}
-							<div class="btn danger" onclick="@(() => { HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick ); gm.RequestSkipToNextVote(); })">Nächstes Spiel / Vote</div>
 						</div>
 					}
 				</div>
+			</div>
+		</div>
+	}
+
+	@if ( _showAdminConsole )
+	{
+		<div class="admin-overlay">
+			<div class="admin-modal">
+				<div class="admin-head">
+					<label class="admin-title">SIDETRON ADMIN &amp; MAP BUILDER (F2)</label>
+					<div class="btn danger" onclick="@(() => _showAdminConsole = false)">Schließen</div>
+				</div>
+
+				<div class="admin-quick-row">
+					<div class="btn primary" onclick="@(() => RunAdminCmd( "/map addspawn" ))">+ Spawn</div>
+					<div class="btn secondary" onclick="@(() => RunAdminCmd( "/map setborder 850 circle" ))">Border 850</div>
+					<div class="btn secondary" onclick="@(() => RunAdminCmd( "/map addzone hill 150" ))">+ Hill</div>
+					<div class="btn secondary" onclick="@(() => RunAdminCmd( "/map addzone coin 80" ))">+ Coin</div>
+					<div class="btn secondary" onclick="@(() => RunAdminCmd( "/map addzone jumppad 140 680" ))">+ JumpPad</div>
+					<div class="btn secondary" onclick="@(() => RunAdminCmd( "/map addzone cover 120" ))">+ Cover</div>
+					<div class="btn secondary" onclick="@(() => RunAdminCmd( "/map addblock 180 180 40 #38bdf8" ))">+ Block</div>
+					<div class="btn secondary" onclick="@(() => RunAdminCmd( "/map undo" ))">Undo</div>
+					<div class="btn active-green" onclick="@(() => RunAdminCmd( "/map save" ))">Save</div>
+					<div class="btn danger" onclick="@(() => RunAdminCmd( "/map done" ))">Fertig</div>
+				</div>
+
+				<div class="admin-input-row">
+					<TextEntry @ref="_cmdInput" Value:bind="@_adminCmdText" Placeholder="/map create arena1 | /game disable crown_chase | /lobby create vip | /help" onsubmit="@SubmitAdminInput" />
+					<div class="btn primary" onclick="@SubmitAdminInput">Ausführen</div>
+				</div>
+
+				@if ( !string.IsNullOrWhiteSpace( gm.LastAdminFeedback ) )
+				{
+					<div class="admin-feedback">
+						<label>@gm.LastAdminFeedback</label>
+					</div>
+				}
 			</div>
 		</div>
 	}
@@ -598,6 +639,32 @@
 @code
 {
 	private int _wardrobeTab;
+	private bool _showAdminConsole;
+	private string _adminCmdText = string.Empty;
+	private Sandbox.UI.TextEntry _cmdInput;
+
+	protected override void OnUpdate()
+	{
+		base.OnUpdate();
+		if ( Input.Pressed( "F2" ) && AdminCommandSystem.IsAdmin( Connection.Local ) )
+		{
+			_showAdminConsole = !_showAdminConsole;
+		}
+	}
+
+	private void RunAdminCmd( string cmd )
+	{
+		var gm = GameHubManager.Instance;
+		if ( !gm.IsValid() ) return;
+		gm.SubmitAdminCommand( cmd );
+	}
+
+	private void SubmitAdminInput()
+	{
+		if ( string.IsNullOrWhiteSpace( _adminCmdText ) ) return;
+		RunAdminCmd( _adminCmdText );
+		_adminCmdText = string.Empty;
+	}
 
 	protected override int BuildHash()
 	{
@@ -608,6 +675,8 @@
 		var hash = new HashCode();
 		hash.Add( showScoreboard );
 		hash.Add( _wardrobeTab );
+		hash.Add( _showAdminConsole );
+		hash.Add( gm.IsValid() ? gm.LastAdminFeedback : string.Empty );
 		hash.Add( HubAudioManager.Instance?.IsMusicMuted ?? false );
 
 		if ( gm.IsValid() )
