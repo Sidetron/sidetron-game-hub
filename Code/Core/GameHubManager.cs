@@ -1414,12 +1414,40 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 	}
 
 	[ConCmd( "hub_cmd", Help = "Führt einen Sidetron Admin-Befehl aus (z.B. 'hub_cmd /map create arena1')." )]
-	public static void ConCmdAdminExec( string command )
+	public static void ConCmdAdminExec( string a1 = "", string a2 = "", string a3 = "", string a4 = "", string a5 = "", string a6 = "" )
+	{
+		var joined = string.Join( " ", new[] { a1, a2, a3, a4, a5, a6 }.Where( s => !string.IsNullOrWhiteSpace( s ) ) );
+		ExecuteConsoleAdmin( string.IsNullOrWhiteSpace( joined ) ? "/help" : joined );
+	}
+
+	[ConCmd( "hub_map", Help = "Map-Builder Befehl (z.B. 'hub_map create arena1', 'hub_map addspawn', 'hub_map save')." )]
+	public static void ConCmdMap( string sub = "list", string a1 = "", string a2 = "", string a3 = "", string a4 = "" )
+	{
+		var joined = string.Join( " ", new[] { "/map", sub, a1, a2, a3, a4 }.Where( s => !string.IsNullOrWhiteSpace( s ) ) );
+		ExecuteConsoleAdmin( joined );
+	}
+
+	[ConCmd( "hub_game", Help = "Modul-Engine Befehl (z.B. 'hub_game list', 'hub_game disable crown_chase')." )]
+	public static void ConCmdGame( string sub = "list", string a1 = "", string a2 = "" )
+	{
+		var joined = string.Join( " ", new[] { "/game", sub, a1, a2 }.Where( s => !string.IsNullOrWhiteSpace( s ) ) );
+		ExecuteConsoleAdmin( joined );
+	}
+
+	[ConCmd( "hub_lobby", Help = "Lobby-System Befehl (z.B. 'hub_lobby list', 'hub_lobby create vip', 'hub_lobby switch vip')." )]
+	public static void ConCmdLobby( string sub = "list", string a1 = "", string a2 = "", string a3 = "", string a4 = "" )
+	{
+		var joined = string.Join( " ", new[] { "/lobby", sub, a1, a2, a3, a4 }.Where( s => !string.IsNullOrWhiteSpace( s ) ) );
+		ExecuteConsoleAdmin( joined );
+	}
+
+	private static void ExecuteConsoleAdmin( string command )
 	{
 		if ( Instance is null || !Instance.IsValid() ) return;
 		if ( Networking.IsHost || !Networking.IsActive )
 		{
-			var result = AdminCommandSystem.Execute( Instance, null, null, command );
+			var localPlayer = HubPlayer.Local;
+			var result = AdminCommandSystem.Execute( Instance, null, localPlayer, command );
 			Instance.LastAdminFeedback = result;
 			Log.Info( result );
 		}
