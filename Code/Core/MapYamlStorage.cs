@@ -42,6 +42,17 @@ public sealed class YamlVotePad
 	public bool IsWardrobe { get; set; }
 }
 
+public sealed class YamlHologram
+{
+	public float X { get; set; }
+	public float Y { get; set; }
+	public float Z { get; set; }
+	public float Yaw { get; set; }
+	public string AccentHex { get; set; } = "#38bdf8";
+	public string Title { get; set; } = "SIDETRON";
+	public string Subtitle { get; set; } = string.Empty;
+}
+
 /// <summary>
 /// Complete YAML-backed custom arena map definition (creatable in-game via admin commands or on disk).
 /// </summary>
@@ -59,6 +70,7 @@ public sealed class YamlMapData
 	public List<YamlSpawnPoint> Spawns { get; set; } = new();
 	public List<YamlZone> Zones { get; set; } = new();
 	public List<YamlBlock> Blocks { get; set; } = new();
+	public List<YamlHologram> Holograms { get; set; } = new();
 }
 
 /// <summary>
@@ -75,6 +87,7 @@ public sealed class YamlLobbyData
 	public List<YamlSpawnPoint> Spawns { get; set; } = new();
 	public List<YamlVotePad> VotePads { get; set; } = new();
 	public List<YamlBlock> Blocks { get; set; } = new();
+	public List<YamlHologram> Holograms { get; set; } = new();
 }
 
 /// <summary>
@@ -224,6 +237,9 @@ public static class MapYamlStorage
 		sb.AppendLine( "blocks:" );
 		foreach ( var b in m.Blocks )
 			sb.AppendLine( $"  - {F( b.X )}|{F( b.Y )}|{F( b.Z )}|{F( b.SizeX )}|{F( b.SizeY )}|{F( b.SizeZ )}|{F( b.Yaw )}|{b.ColorHex}" );
+		sb.AppendLine( "holograms:" );
+		foreach ( var h in m.Holograms )
+			sb.AppendLine( $"  - {F( h.X )}|{F( h.Y )}|{F( h.Z )}|{F( h.Yaw )}|{h.AccentHex}|{h.Title.Replace( "|", "/" )}|{h.Subtitle.Replace( "|", "/" )}" );
 		return sb.ToString();
 	}
 
@@ -312,6 +328,9 @@ public static class MapYamlStorage
 			}
 		}
 
+		if ( doc.Lists.TryGetValue( "holograms", out var hList ) )
+			ParseHolograms( hList, m.Holograms );
+
 		return m;
 	}
 
@@ -334,6 +353,9 @@ public static class MapYamlStorage
 		sb.AppendLine( "blocks:" );
 		foreach ( var b in l.Blocks )
 			sb.AppendLine( $"  - {F( b.X )}|{F( b.Y )}|{F( b.Z )}|{F( b.SizeX )}|{F( b.SizeY )}|{F( b.SizeZ )}|{F( b.Yaw )}|{b.ColorHex}" );
+		sb.AppendLine( "holograms:" );
+		foreach ( var h in l.Holograms )
+			sb.AppendLine( $"  - {F( h.X )}|{F( h.Y )}|{F( h.Z )}|{F( h.Yaw )}|{h.AccentHex}|{h.Title.Replace( "|", "/" )}|{h.Subtitle.Replace( "|", "/" )}" );
 		return sb.ToString();
 	}
 
@@ -409,7 +431,31 @@ public static class MapYamlStorage
 			}
 		}
 
+		if ( doc.Lists.TryGetValue( "holograms", out var lhList ) )
+			ParseHolograms( lhList, l.Holograms );
+
 		return l;
+	}
+
+	private static void ParseHolograms( List<string> rawList, List<YamlHologram> target )
+	{
+		foreach ( var entry in rawList )
+		{
+			var p = entry.Split( '|' );
+			if ( p.Length >= 6 )
+			{
+				target.Add( new YamlHologram
+				{
+					X = Pf( p[0] ),
+					Y = Pf( p[1] ),
+					Z = Pf( p[2] ),
+					Yaw = Pf( p[3] ),
+					AccentHex = string.IsNullOrWhiteSpace( p[4] ) ? "#38bdf8" : p[4],
+					Title = p[5],
+					Subtitle = p.Length >= 7 ? p[6] : string.Empty
+				} );
+			}
+		}
 	}
 
 	private static string F( float v ) => MathF.Round( v, 2 ).ToString( CultureInfo.InvariantCulture );

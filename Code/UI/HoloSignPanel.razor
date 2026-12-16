@@ -1,0 +1,23 @@
+@using Sandbox;
+@using Sandbox.UI;
+@inherits PanelComponent
+@namespace SidetronGameHub.UI
+
+<root>
+	<div class="holo-card" style="border-color: @AccentHex;">
+		@if ( !string.IsNullOrWhiteSpace( Subtitle ) )
+		{
+			<label class="holo-sub" style="color: @AccentHex;">@Subtitle</label>
+		}
+		<label class="holo-title">@Title</label>
+	</div>
+</root>
+
+@code
+{
+	[Property] public string Title { get; set; } = "SIDETRON";
+	[Property] public string Subtitle { get; set; } = string.Empty;
+	[Property] public string AccentHex { get; set; } = "#38bdf8";
+
+	protected override int BuildHash() => HashCode.Combine( Title, Subtitle, AccentHex );
+}

@@ -709,6 +709,9 @@ public sealed class ArenaBuilder : Component
 		if ( game == MinigameId.FloorIsLava )
 			LavaPlane = SpawnVisualBox( "LavaPlane", new Vector3( 0, 0, -45 ), new Vector3( 44, 44, 0.4f ), new Color( 1f, 0.28f, 0.04f, 0.92f ) );
 
+		for ( var i = 0; i < data.Holograms.Count; i++ )
+			SpawnCustomHologram( data.Holograms[i], i );
+
 		return true;
 	}
 
@@ -790,15 +793,42 @@ public sealed class ArenaBuilder : Component
 			SpawnVoteSign( "YamlWardrobeSign", wPos + new Vector3( 95f, 0f, 105f ), 0, true );
 		}
 
+		var isEditMode = GameHubManager.Instance?.IsEditMode == true;
 		for ( var i = 0; i < data.Spawns.Count; i++ )
 		{
 			var sp = data.Spawns[i];
-			SpawnPoints.Add( new Transform( new Vector3( sp.X, sp.Y, sp.Z ), Rotation.FromYaw( sp.Yaw ), 1f ) );
+			var sPos = new Vector3( sp.X, sp.Y, sp.Z );
+			SpawnPoints.Add( new Transform( sPos, Rotation.FromYaw( sp.Yaw ), 1f ) );
+			if ( isEditMode )
+				SpawnVisualBox( $"EditLobbySpawn_{i}", sPos + Vector3.Up * 36f, new Vector3( 0.4f, 0.4f, 1.4f ), new Color( 0.1f, 0.92f, 1f, 0.85f ) );
 		}
 		if ( SpawnPoints.Count == 0 )
 			AddRingSpawns( 12, 320f, 16f );
 
+		for ( var i = 0; i < data.Holograms.Count; i++ )
+			SpawnCustomHologram( data.Holograms[i], i );
+
 		return true;
+	}
+
+	private void SpawnCustomHologram( YamlHologram h, int idx )
+	{
+		var go = new GameObject( true, $"CustomHolo_{idx}" );
+		go.SetParent( _arenaRoot, false );
+		go.NetworkMode = NetworkMode.Never;
+		go.WorldPosition = new Vector3( h.X, h.Y, h.Z );
+		go.LocalScale = new Vector3( 4.2f );
+
+		var wp = go.AddComponent<WorldPanel>();
+		wp.Billboard = TextRenderer.BillboardMode.Always;
+		wp.PanelSize = new Vector2( 840f, 340f );
+		wp.RenderScale = 1.0f;
+		wp.Lighting = false;
+
+		var holo = go.AddComponent<HoloSignPanel>();
+		holo.Title = h.Title;
+		holo.Subtitle = h.Subtitle;
+		holo.AccentHex = string.IsNullOrWhiteSpace( h.AccentHex ) ? "#38bdf8" : h.AccentHex;
 	}
 
 	private void BuildCircleBorder( float radius, float height, Color tint )

@@ -85,12 +85,15 @@ Alle gebauten Maps werden als YAML in `sidetron_config/maps/<id>.yml` gespeicher
 | `/map create <id> [Name]` | `hub_map create <id> [Name]` | Erstellt eine neue Map & startet den Live-Edit-Modus |
 | `/map edit <id>` | `hub_map edit <id>` | Öffnet eine bestehende Map im Live-Edit-Modus |
 | `/map load <id> [spiel]` | `hub_map load <id> [spiel]` | Lädt eine YAML-Map zur Vorschau |
-| `/map addspawn` | `hub_map addspawn` | Setzt einen Spawnpunkt an deiner Position & Blickrichtung |
+| `/map addspawn` | `hub_map addspawn` | Setzt einen In-Game-Spawnpunkt an deiner Position & Blickrichtung |
+| `/map clearspawns` | `hub_map clearspawns` | Löscht alle Spawnpunkte dieser Map |
 | `/map setborder <radius> [circle\|box]` | `hub_map setborder <radius> [circle\|box]` | Setzt die Arena-Begrenzung (rund oder eckig) |
 | `/map setfloor <radius> [#hex]` | `hub_map setfloor <radius> [#hex]` | Setzt Boden-Größe (`0` = kein Boden) und Hex-Farbe |
 | `/map setvoid <z>` | `hub_map setvoid <z>` | Setzt die Absturz-Todeshöhe (Standard `-175`) |
 | `/map addzone <typ> [radius] [param]` | `hub_map addzone <typ> [radius] [param]` | Platziert ein Spielelement an deinen Füßen |
 | `/map addblock <x> <y> <z> [#hex]` | `hub_map addblock <x> <y> <z> [#hex]` | Platziert eine Plattform / Wand / Deckung vor dir |
+| `/map addholo [#hex] <Titel\|Untertitel>` | `hub_map addholo ...` | Platziert ein schwebendes 3D-Hologramm über deiner Position |
+| `/map delholo` | `hub_map delholo` | Entfernt das letzte Hologramm der Map |
 | `/map undo` | `hub_map undo` | Entfernt das zuletzt platzierte Element |
 | `/map bind <spiel>` | `hub_map bind <spiel>` | Ordnet diese Map einem Spiel zu (mehrfach möglich!) |
 | `/map save` | `hub_map save` | Speichert die Map in `sidetron_config/maps/<id>.yml` |
@@ -118,14 +121,32 @@ Alle Lobbies liegen unter `sidetron_config/lobbies/<id>.yml`. In `sidetron_confi
 | `/lobby list` | `hub_lobby list` | Zeigt die aktive Lobby & alle gespeicherten Lobbies |
 | `/lobby create <id> [Name]` | `hub_lobby create <id> [Name]` | Erstellt eine neue Lobby & aktiviert sie |
 | `/lobby edit <id>` | `hub_lobby edit <id>` | Öffnet eine Lobby im Edit-Modus |
-| `/lobby addspawn` | `hub_lobby addspawn` | Setzt einen Lobby-Spawnpunkt an deiner Position |
+| `/lobby addspawn` | `hub_lobby addspawn` | Setzt einen Lobby-Spawnpunkt an deiner Position & Blickrichtung |
+| `/lobby clearspawns` | `hub_lobby clearspawns` | Löscht alle Lobby-Spawnpunkte |
 | `/lobby addpad <0\|1\|2\|3\|wardrobe>` | `hub_lobby addpad ...` | Platziert ein Voting-Pad (`0`–`3`) oder Garderoben-Podest |
 | `/lobby addblock <x> <y> <z> [#hex]` | `hub_lobby addblock ...` | Platziert einen Deko-/Parkour-Block in der Lobby |
+| `/lobby addholo [#hex] <Titel\|Untertitel>` | `hub_lobby addholo ...` | Platziert ein schwebendes 3D-Hologramm in der Lobby |
+| `/lobby delholo` | `hub_lobby delholo` | Entfernt das letzte Lobby-Hologramm |
 | `/lobby setborder <radius>` | `hub_lobby setborder <radius>` | Setzt den Lobby-Radius |
 | `/lobby setfloor <radius> [#hex]` | `hub_lobby setfloor <radius> [#hex]` | Setzt Lobby-Boden & Farbe |
 | `/lobby setvoid <z>` | `hub_lobby setvoid <z>` | Setzt Void-Höhe |
 | `/lobby save` / `/lobby done` | `hub_lobby save` / `hub_lobby done` | Speichert die Lobby |
 | `/lobby switch <id\|default>` | `hub_lobby switch <id\|default>` | Wechselt sofort zur gewünschten Lobby |
+
+---
+
+## 6. Hologramme & Spawnpunkte im Detail
+
+- **3D-Hologramme (`addholo`):**
+  - Schweben als leuchtende 3D-Tafel über deiner aktuellen Position und drehen sich immer zur Kamera.
+  - Format: `/map addholo [#HexFarbe] Titel|Untertitel` (Farbe & Untertitel sind optional).
+  - Beispiele:
+    - `/lobby addholo #facc15 WILLKOMMEN BEI SIDETRON|Wähle dein nächstes Spiel auf den Pads!`
+    - `/map addholo #ef4444 GEFAHRENZONE|Nicht in den Abgrund fallen!`
+  - Im **Editor** stehen für Prefab-Maps zusätzlich die Komponenten `HubSpawnPoint` (Spawnpunkt) und `VotePadSign` / `HoloSignPanel` bereit.
+- **Spawnpunkte (`addspawn`):**
+  - Im **Lobby-Edit-Modus** (`/lobby create` / `/lobby edit`): `/lobby addspawn` legt fest, wo Spieler beim Joinen oder nach einer Runde spawnen (im Edit-Modus als blaue Säule sichtbar).
+  - Im **Map-Edit-Modus** (`/map create` / `/map edit`): `/map addspawn` legt fest, wo Spieler zu Beginn des Minigames spawnen (inkl. deiner aktuellen Blickrichtung). Mit `/map clearspawns` bzw. `/lobby clearspawns` kannst du sie jederzeit neu setzen.
 
 ---
 

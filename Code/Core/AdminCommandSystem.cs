@@ -352,6 +352,35 @@ public static class AdminCommandSystem
 				PreviewEditingMap( gm );
 				return $"Block ({sx:0}x{sy:0}x{sz:0}) vor dir platziert!";
 			}
+			case "addholo":
+			{
+				if ( _editingMap is null ) return "Kein Map-Edit-Modus aktiv.";
+				if ( args.Count < 3 )
+					return "Nutzung: /map addholo [#hex] <Titel> (optional mit |Untertitel)";
+				var holo = ParseHologramArgs( actor, args, 2 );
+				_editingMap.Holograms.Add( holo );
+				_undoHistory.Push( "map:holo" );
+				MapYamlStorage.SaveMap( _editingMap );
+				PreviewEditingMap( gm );
+				return $"Hologramm '{holo.Title}' platziert!";
+			}
+			case "delholo":
+			{
+				if ( _editingMap is null || _editingMap.Holograms.Count == 0 )
+					return "Kein Hologramm zum Entfernen.";
+				_editingMap.Holograms.RemoveAt( _editingMap.Holograms.Count - 1 );
+				MapYamlStorage.SaveMap( _editingMap );
+				PreviewEditingMap( gm );
+				return "Letztes Hologramm entfernt.";
+			}
+			case "clearspawns":
+			{
+				if ( _editingMap is null ) return "Kein Map-Edit-Modus aktiv.";
+				_editingMap.Spawns.Clear();
+				MapYamlStorage.SaveMap( _editingMap );
+				PreviewEditingMap( gm );
+				return "Alle Spawnpunkte dieser Map gelöscht.";
+			}
 			case "undo":
 			{
 				if ( _editingMap is null || _undoHistory.Count == 0 )
@@ -360,6 +389,7 @@ public static class AdminCommandSystem
 				if ( last == "map:spawn" && _editingMap.Spawns.Count > 0 ) _editingMap.Spawns.RemoveAt( _editingMap.Spawns.Count - 1 );
 				else if ( last == "map:zone" && _editingMap.Zones.Count > 0 ) _editingMap.Zones.RemoveAt( _editingMap.Zones.Count - 1 );
 				else if ( last == "map:block" && _editingMap.Blocks.Count > 0 ) _editingMap.Blocks.RemoveAt( _editingMap.Blocks.Count - 1 );
+				else if ( last == "map:holo" && _editingMap.Holograms.Count > 0 ) _editingMap.Holograms.RemoveAt( _editingMap.Holograms.Count - 1 );
 				MapYamlStorage.SaveMap( _editingMap );
 				PreviewEditingMap( gm );
 				return $"Letztes Element ({last}) entfernt.";
@@ -513,6 +543,34 @@ public static class AdminCommandSystem
 				gm?.ApplyActiveLobbyFromConfig();
 				return $"Lobby Void-Höhe auf Z={y:0} gesetzt.";
 			}
+			case "addholo":
+			{
+				if ( _editingLobby is null ) return "Kein Lobby-Edit-Modus aktiv.";
+				if ( args.Count < 3 )
+					return "Nutzung: /lobby addholo [#hex] <Titel> (optional mit |Untertitel)";
+				var holo = ParseHologramArgs( actor, args, 2 );
+				_editingLobby.Holograms.Add( holo );
+				MapYamlStorage.SaveLobby( _editingLobby );
+				gm?.ApplyActiveLobbyFromConfig();
+				return $"Lobby-Hologramm '{holo.Title}' platziert!";
+			}
+			case "delholo":
+			{
+				if ( _editingLobby is null || _editingLobby.Holograms.Count == 0 )
+					return "Kein Lobby-Hologramm zum Entfernen.";
+				_editingLobby.Holograms.RemoveAt( _editingLobby.Holograms.Count - 1 );
+				MapYamlStorage.SaveLobby( _editingLobby );
+				gm?.ApplyActiveLobbyFromConfig();
+				return "Letztes Lobby-Hologramm entfernt.";
+			}
+			case "clearspawns":
+			{
+				if ( _editingLobby is null ) return "Kein Lobby-Edit-Modus aktiv.";
+				_editingLobby.Spawns.Clear();
+				MapYamlStorage.SaveLobby( _editingLobby );
+				gm?.ApplyActiveLobbyFromConfig();
+				return "Alle Lobby-Spawnpunkte gelöscht.";
+			}
 			case "save":
 			case "done":
 			{
@@ -565,6 +623,29 @@ public static class AdminCommandSystem
 		return "Nutzung: /admin <list|add|remove> [SteamID64]";
 	}
 
+	private static YamlHologram ParseHologramArgs( HubPlayer actor, List<string> args, int startIndex )
+	{
+		var idx = startIndex;
+		var hex = "#38bdf8";
+		if ( idx < args.Count && args[idx].StartsWith( '#' ) && args[idx].Length == 7 )
+		{
+			hex = args[idx];
+			idx++;
+		}
+		var rawText = string.Join( " ", args.Skip( idx ) );
+		if ( string.IsNullOrWhiteSpace( rawText ) ) rawText = "SIDETRON";
+		var split = rawText.Split( '|', 2 );
+		var title = split[0].Trim();
+		var sub = split.Length > 1 ? split[1].Trim() : string.Empty;
+		var pos = actor.IsValid() ? actor.WorldPosition + Vector3.Up * 115f : new Vector3( 0, 0, 115f );
+		var yaw = actor.IsValid() ? actor.EyeAngles.yaw : 0f;
+		return new YamlHologram
+		{
+			X = pos.x, Y = pos.y, Z = pos.z, Yaw = yaw,
+			AccentHex = hex, Title = title, Subtitle = sub
+		};
+	}
+
 	private static void PreviewEditingMap( GameHubManager gm )
 	{
 		if ( _editingMap is null || !gm.IsValid() ) return;
@@ -592,9 +673,9 @@ public static class AdminCommandSystem
 
 	private static string GetHelpText() =>
 		"=== Sidetron Admin-Befehle ===\n" +
-		"/game list | enable <key> | disable <key> | addmap <key> <map> | reload\n" +
-		"/map create <id> [Name] | edit <id> | addspawn | setborder <r> [circle|box]\n" +
-		"/map setfloor <r> [#hex] | setvoid <z> | addzone <hill|coin|diamond|jumppad|target|cover|bumper>\n" +
-		"/map addblock <x> <y> <z> [#hex] | undo | bind <game_key> | save | done | list\n" +
-		"/lobby create <id> [Name] | edit <id> | addspawn | addpad <0-3|wardrobe> | switch <id|default>";
+		"/game list | info <key> | start <key> | set <key> <prop> <val> | enable/disable <key>\n" +
+		"/map create <id> [Name] | edit <id> | addspawn | clearspawns | setborder <r> [circle|box]\n" +
+		"/map addzone <hill|coin|diamond|jumppad|target|cover|bumper> | addblock <x> <y> <z> | addholo <Text>\n" +
+		"/map undo | bind <game_key> | save | done | list\n" +
+		"/lobby create <id> [Name] | edit <id> | addspawn | clearspawns | addpad <0-3|wardrobe> | addholo <Text> | switch <id|default>";
 }
