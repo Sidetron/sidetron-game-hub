@@ -18,6 +18,9 @@ Code/.vs/*
 *.generated.*
 *.*_c
 !*.shader_c
+# Compiled assets MUST be in the repo: the Linux dedicated server
+# can't compile assets itself (otherwise: "Couldn't find 'scenes/hub.scene'")
+!Assets/**/*.*_c
 *.los
 *.vpk
 

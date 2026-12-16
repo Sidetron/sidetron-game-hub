@@ -2,15 +2,19 @@
   "Title": "Sidetron Game Hub",
   "Type": "game",
   "Org": "local",
+  "OrgTitle": null,
   "Ident": "sidetron_game_hub",
   "Schema": 1,
   "IncludeSourceFiles": false,
-  "Resources": null,
+  "Resources": "sounds/*.sound",
   "PublishUsedAssetsOnly": true,
   "PackageReferences": [],
   "EditorReferences": null,
   "Mounts": null,
   "IsStandaloneOnly": false,
+  "AI": {
+    "EnableMcpCommunication": true
+  },
   "Metadata": {
     "MaxPlayers": 16,
     "MinPlayers": 1,
