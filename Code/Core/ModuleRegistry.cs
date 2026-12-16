@@ -136,7 +136,7 @@ public static class ModuleRegistry
 	public static List<(MapId Map, string CustomSpec, string DisplayTitle)> GetMapsForGame( MinigameId id )
 	{
 		EnsureInitialized();
-		var result = new List<(MapId, string, string)>();
+		var result = new List<(MapId Map, string CustomSpec, string DisplayTitle)>();
 
 		if ( _modules.TryGetValue( id, out var mod ) )
 		{
@@ -177,8 +177,8 @@ public static class ModuleRegistry
 		// Also include any Editor prefab maps compatible with this game
 		foreach ( var cm in CustomMapRegistry.GetCompatibleForGame( id ) )
 		{
-			if ( !result.Any( r => string.Equals( r.CustomSpec, cm.PrefabPath, StringComparison.OrdinalIgnoreCase ) ) )
-				result.Add( (MapId.HubPlaza, cm.PrefabPath, cm.Title) );
+			if ( !result.Any( r => string.Equals( r.CustomSpec, cm.ResourcePath, StringComparison.OrdinalIgnoreCase ) ) )
+				result.Add( (MapId.HubPlaza, cm.ResourcePath, cm.Title) );
 		}
 
 		if ( result.Count == 0 )

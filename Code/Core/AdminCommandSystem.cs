@@ -181,7 +181,7 @@ public static class AdminCommandSystem
 				if ( _editingMap is null )
 					return "Kein Map-Edit-Modus aktiv. Nutze zuerst /map create <id> oder /map edit <id>.";
 				var pos = actor.IsValid() ? actor.WorldPosition : new Vector3( 0, 0, 24 );
-				var yaw = actor.IsValid() ? actor.LookYaw : 0f;
+				var yaw = actor.IsValid() ? actor.EyeAngles.yaw : 0f;
 				_editingMap.Spawns.Add( new YamlSpawnPoint { X = pos.x, Y = pos.y, Z = pos.z + 8f, Yaw = yaw } );
 				_undoHistory.Push( "map:spawn" );
 				MapYamlStorage.SaveMap( _editingMap );
@@ -244,9 +244,9 @@ public static class AdminCommandSystem
 				var sz = args.Count >= 5 && float.TryParse( args[4], NumberStyles.Float, CultureInfo.InvariantCulture, out var z ) ? z : 40f;
 				var hex = args.Count >= 6 ? args[5] : "#38bdf8";
 				var pos = actor.IsValid()
-					? actor.WorldPosition + Rotation.FromYaw( actor.LookYaw ).Forward * (MathF.Max( sx, 100f ) * 0.65f) + Vector3.Up * (sz * 0.5f)
+					? actor.WorldPosition + Rotation.FromYaw( actor.EyeAngles.yaw ).Forward * (MathF.Max( sx, 100f ) * 0.65f) + Vector3.Up * (sz * 0.5f)
 					: new Vector3( 0, 0, sz * 0.5f );
-				var yaw = actor.IsValid() ? actor.LookYaw : 0f;
+				var yaw = actor.IsValid() ? actor.EyeAngles.yaw : 0f;
 				_editingMap.Blocks.Add( new YamlBlock
 				{
 					X = pos.x, Y = pos.y, Z = pos.z,
@@ -354,7 +354,7 @@ public static class AdminCommandSystem
 			{
 				if ( _editingLobby is null ) return "Kein Lobby-Edit-Modus aktiv (/lobby create oder /lobby edit).";
 				var pos = actor.IsValid() ? actor.WorldPosition : new Vector3( 0, 0, 20 );
-				var yaw = actor.IsValid() ? actor.LookYaw : 0f;
+				var yaw = actor.IsValid() ? actor.EyeAngles.yaw : 0f;
 				_editingLobby.Spawns.Add( new YamlSpawnPoint { X = pos.x, Y = pos.y, Z = pos.z + 8f, Yaw = yaw } );
 				MapYamlStorage.SaveLobby( _editingLobby );
 				gm?.ApplyActiveLobbyFromConfig();
@@ -380,9 +380,9 @@ public static class AdminCommandSystem
 				var sz = args.Count >= 5 && float.TryParse( args[4], NumberStyles.Float, CultureInfo.InvariantCulture, out var z ) ? z : 40f;
 				var hex = args.Count >= 6 ? args[5] : "#38bdf8";
 				var pos = actor.IsValid()
-					? actor.WorldPosition + Rotation.FromYaw( actor.LookYaw ).Forward * (MathF.Max( sx, 100f ) * 0.65f) + Vector3.Up * (sz * 0.5f)
+					? actor.WorldPosition + Rotation.FromYaw( actor.EyeAngles.yaw ).Forward * (MathF.Max( sx, 100f ) * 0.65f) + Vector3.Up * (sz * 0.5f)
 					: new Vector3( 0, 0, sz * 0.5f );
-				var yaw = actor.IsValid() ? actor.LookYaw : 0f;
+				var yaw = actor.IsValid() ? actor.EyeAngles.yaw : 0f;
 				_editingLobby.Blocks.Add( new YamlBlock { X = pos.x, Y = pos.y, Z = pos.z, SizeX = sx, SizeY = sy, SizeZ = sz, Yaw = yaw, ColorHex = hex } );
 				MapYamlStorage.SaveLobby( _editingLobby );
 				gm?.ApplyActiveLobbyFromConfig();
