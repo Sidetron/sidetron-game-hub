@@ -646,6 +646,106 @@ public static class AdminCommandSystem
 		};
 	}
 
+	public static string PlaceBuildItem( GameHubManager gm, Connection caller, string preset, Vector3 pos, float yaw, string colorHex, string holoText )
+	{
+		if ( !IsAdmin( caller ) )
+			return "Keine Admin-Berechtigung.";
+
+		if ( _editingMap is null && _editingLobby is null )
+		{
+			_editingMap = MapYamlStorage.GetMap( "custom_arena" ) ?? new YamlMapData { Id = "custom_arena", Name = "Custom Arena" };
+			MapYamlStorage.SaveMap( _editingMap );
+		}
+
+		var hex = string.IsNullOrWhiteSpace( colorHex ) ? "#38bdf8" : colorHex;
+		var low = (preset ?? string.Empty).Trim().ToLowerInvariant();
+
+		if ( _editingLobby is not null )
+		{
+			if ( low == "lobbyspawn" || low == "spawn" )
+			{
+				_editingLobby.Spawns.Add( new YamlSpawnPoint { X = pos.x, Y = pos.y, Z = pos.z + 8f, Yaw = yaw } );
+			}
+			else if ( low.StartsWith( "votepad:" ) )
+			{
+				var slot = int.TryParse( low.Substring( 8 ), out var s ) ? Math.Clamp( s, 0, 3 ) : 0;
+				_editingLobby.VotePads.Add( new YamlVotePad { SlotIndex = slot, X = pos.x, Y = pos.y, Z = pos.z + 4f, IsWardrobe = false } );
+			}
+			else if ( low == "wardrobe" )
+			{
+				_editingLobby.VotePads.Add( new YamlVotePad { SlotIndex = 0, X = pos.x, Y = pos.y, Z = pos.z + 4f, IsWardrobe = true } );
+			}
+			else if ( low == "holo" )
+			{
+				var split = (holoText ?? "SIDETRON").Split( '|', 2 );
+				_editingLobby.Holograms.Add( new YamlHologram
+				{
+					X = pos.x, Y = pos.y, Z = pos.z + 95f, Yaw = yaw,
+					AccentHex = hex, Title = split[0].Trim(), Subtitle = split.Length > 1 ? split[1].Trim() : string.Empty
+				} );
+			}
+			else if ( low.StartsWith( "block:" ) )
+			{
+				var p = low.Split( ':' );
+				var sx = p.Length >= 2 && float.TryParse( p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var x ) ? x : 180f;
+				var sy = p.Length >= 3 && float.TryParse( p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var y ) ? y : 180f;
+				var sz = p.Length >= 4 && float.TryParse( p[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var z ) ? z : 40f;
+				_editingLobby.Blocks.Add( new YamlBlock
+				{
+					X = pos.x, Y = pos.y, Z = pos.z + sz * 0.5f,
+					SizeX = sx, SizeY = sy, SizeZ = sz, Yaw = yaw, ColorHex = hex
+				} );
+			}
+
+			MapYamlStorage.SaveLobby( _editingLobby );
+			gm?.ApplyActiveLobbyFromConfig();
+			return $"Lobby '{_editingLobby.Id}': {preset} platziert!";
+		}
+
+		// Map placement
+		if ( low == "spawn" || low == "lobbyspawn" )
+		{
+			_editingMap.Spawns.Add( new YamlSpawnPoint { X = pos.x, Y = pos.y, Z = pos.z + 8f, Yaw = yaw } );
+			_undoHistory.Push( "map:spawn" );
+		}
+		else if ( low == "holo" )
+		{
+			var split = (holoText ?? "SIDETRON").Split( '|', 2 );
+			_editingMap.Holograms.Add( new YamlHologram
+			{
+				X = pos.x, Y = pos.y, Z = pos.z + 95f, Yaw = yaw,
+				AccentHex = hex, Title = split[0].Trim(), Subtitle = split.Length > 1 ? split[1].Trim() : string.Empty
+			} );
+			_undoHistory.Push( "map:holo" );
+		}
+		else if ( low.StartsWith( "zone:" ) )
+		{
+			var p = low.Split( ':' );
+			var zType = p.Length >= 2 ? p[1] : "hill";
+			var rad = p.Length >= 3 && float.TryParse( p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var r ) ? r : 140f;
+			var param = p.Length >= 4 ? p[3] : string.Empty;
+			_editingMap.Zones.Add( new YamlZone { Type = zType, X = pos.x, Y = pos.y, Z = pos.z, Radius = rad, Param = param } );
+			_undoHistory.Push( "map:zone" );
+		}
+		else if ( low.StartsWith( "block:" ) )
+		{
+			var p = low.Split( ':' );
+			var sx = p.Length >= 2 && float.TryParse( p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var x ) ? x : 180f;
+			var sy = p.Length >= 3 && float.TryParse( p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var y ) ? y : 180f;
+			var sz = p.Length >= 4 && float.TryParse( p[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var z ) ? z : 40f;
+			_editingMap.Blocks.Add( new YamlBlock
+			{
+				X = pos.x, Y = pos.y, Z = pos.z + sz * 0.5f,
+				SizeX = sx, SizeY = sy, SizeZ = sz, Yaw = yaw, ColorHex = hex
+			} );
+			_undoHistory.Push( "map:block" );
+		}
+
+		MapYamlStorage.SaveMap( _editingMap );
+		PreviewEditingMap( gm );
+		return $"Map '{_editingMap.Id}': {preset} platziert!";
+	}
+
 	private static void PreviewEditingMap( GameHubManager gm )
 	{
 		if ( _editingMap is null || !gm.IsValid() ) return;

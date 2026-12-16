@@ -75,6 +75,15 @@ public sealed class HubPlayer : Component
 	public bool IsDashing => _dashTimeRemaining > 0f;
 	public bool IsFirstPerson { get; private set; }
 	public bool IsWardrobeOpen { get; private set; }
+	public bool IsBuildMenuOpen { get; set; }
+	[Sync] public bool IsFlyMode { get; set; }
+	[Sync] public bool IsBuildGunActive { get; set; }
+	public string SelectedBuildPreset { get; set; } = "block:180:180:40";
+	public string SelectedBuildColor { get; set; } = "#38bdf8";
+	public string SelectedHoloText { get; set; } = "SIDETRON|Info";
+	public float BuildPreviewYaw { get; set; }
+	private GameObject _buildGhost;
+	private ModelRenderer _buildGhostRenderer;
 
 	public bool IsAiming { get; private set; }
 	public bool IsSniperScoped => IsAiming && !IsSpectating && EquippedWeapon == WeaponId.SniperRifle;
@@ -253,7 +262,21 @@ public sealed class HubPlayer : Component
 			if ( CrosshairSpread > 0f )
 				CrosshairSpread = MathF.Max( 0f, CrosshairSpread - Time.Delta * 4.5f );
 
-			if ( !IsWardrobeOpen )
+			if ( Input.Pressed( "FlyToggle" ) && AdminCommandSystem.IsAdmin( Connection.Local ) )
+			{
+				IsFlyMode = !IsFlyMode;
+				HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick );
+			}
+
+			if ( Input.Pressed( "BuildMenu" ) && AdminCommandSystem.IsAdmin( Connection.Local ) )
+			{
+				IsBuildMenuOpen = !IsBuildMenuOpen;
+				if ( IsBuildMenuOpen )
+					IsWardrobeOpen = false;
+				HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick );
+			}
+
+			if ( !IsWardrobeOpen && !IsBuildMenuOpen )
 			{
 				HandleLookInput();
 
@@ -263,10 +286,30 @@ public sealed class HubPlayer : Component
 				if ( Input.Pressed( "SpectateToggle" ) )
 					gm?.RequestSetWantsToPlay( GameObject.Id, !WantsToPlay );
 
-				if ( !IsSpectating && Input.Pressed( "Action" ) )
+				if ( IsBuildGunActive && AdminCommandSystem.IsAdmin( Connection.Local ) )
+				{
+					if ( Input.Pressed( "BuildRotate" ) )
+						BuildPreviewYaw = (BuildPreviewYaw + 15f) % 360f;
+
+					var ghostPos = ComputeBuildPreviewPosition();
+					if ( Input.Pressed( "Action" ) )
+					{
+						gm?.PlaceBuildItemRpc( SelectedBuildPreset, ghostPos, BuildPreviewYaw, SelectedBuildColor, SelectedHoloText );
+						HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick );
+					}
+					else if ( Input.Pressed( "Aim" ) )
+					{
+						gm?.SubmitAdminCommand( "/map undo" );
+						HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick );
+					}
+				}
+				else if ( !IsSpectating && Input.Pressed( "Action" ) )
+				{
 					TriggerPrimaryAction();
+				}
 			}
 
+			UpdateBuildGhostVisual();
 			UpdateCamera();
 			UpdateCrosshairTargetCheck();
 		}
@@ -289,7 +332,7 @@ public sealed class HubPlayer : Component
 		}
 
 		var gm = GameHubManager.Instance;
-		var frozen = (gm.IsValid() && gm.Phase == HubPhase.Intro) || (!IsBot && IsWardrobeOpen);
+		var frozen = (gm.IsValid() && gm.Phase == HubPhase.Intro) || (!IsBot && (IsWardrobeOpen || IsBuildMenuOpen));
 
 		HandleMovement( frozen );
 
@@ -318,6 +361,23 @@ public sealed class HubPlayer : Component
 			_controller.Velocity = Vector3.Zero;
 			SyncVelocity = Vector3.Zero;
 			SyncIsGrounded = _controller.IsOnGround;
+			return;
+		}
+
+		if ( !IsBot && IsFlyMode )
+		{
+			var flyRot = EyeAngles.ToRotation();
+			var move3D = flyRot * Input.AnalogMove;
+			if ( Input.Down( "Jump" ) ) move3D += Vector3.Up;
+			if ( Input.Down( "FlyDown" ) ) move3D += Vector3.Down;
+			if ( move3D.LengthSquared > 1f ) move3D = move3D.Normal;
+
+			var flySpeed = Input.Down( "Dash" ) ? 1150f : 560f;
+			var flyVel = move3D * flySpeed;
+			WorldPosition += flyVel * Time.Delta;
+			_controller.Velocity = Vector3.Zero;
+			SyncVelocity = flyVel;
+			SyncIsGrounded = false;
 			return;
 		}
 
@@ -1044,5 +1104,77 @@ public sealed class HubPlayer : Component
 	private void BroadcastDashTrailPuff()
 	{
 		HubVfx.SpawnDashPuff( Scene, WorldPosition + Vector3.Up * 34f, HasBomb ? new Color( 1f, 0.42f, 0.14f, 0.85f ) : CosmeticsCatalog.GetSkin( EquippedSkinId ).PrimaryColor );
+	}
+
+	private Vector3 ComputeBuildPreviewPosition()
+	{
+		var eye = WorldPosition + Vector3.Up * 62f;
+		var dir = EyeAngles.Forward;
+		var tr = Scene.Trace.Ray( eye, eye + dir * 480f )
+			.IgnoreGameObjectHierarchy( GameObject )
+			.WithoutTags( "player", "spectator", "trigger" )
+			.Run();
+
+		var hitPos = tr.Hit ? tr.EndPosition : (eye + dir * 240f);
+		// Snap slightly to 10-unit grid for clean building
+		return new Vector3(
+			MathF.Round( hitPos.x / 10f ) * 10f,
+			MathF.Round( hitPos.y / 10f ) * 10f,
+			MathF.Round( hitPos.z / 10f ) * 10f
+		);
+	}
+
+	private void UpdateBuildGhostVisual()
+	{
+		var show = IsBuildGunActive && !IsBuildMenuOpen && !IsWardrobeOpen && AdminCommandSystem.IsAdmin( Connection.Local );
+		if ( !show )
+		{
+			if ( _buildGhost.IsValid() )
+				_buildGhost.Enabled = false;
+			return;
+		}
+
+		if ( !_buildGhost.IsValid() )
+		{
+			_buildGhost = new GameObject( true, "BuildGhostPreview" );
+			_buildGhost.NetworkMode = NetworkMode.Never;
+			_buildGhostRenderer = _buildGhost.AddComponent<ModelRenderer>();
+			_buildGhostRenderer.Model = Model.Cube;
+			_buildGhostRenderer.MaterialOverride = Material.Load( "materials/default.vmat" );
+		}
+
+		_buildGhost.Enabled = true;
+		var pos = ComputeBuildPreviewPosition();
+		var scale = new Vector3( 1.2f, 1.2f, 1.2f );
+		var offsetZ = 20f;
+
+		if ( SelectedBuildPreset.StartsWith( "block:", StringComparison.OrdinalIgnoreCase ) )
+		{
+			var p = SelectedBuildPreset.Split( ':' );
+			if ( p.Length >= 4
+				&& float.TryParse( p[1], out var sx )
+				&& float.TryParse( p[2], out var sy )
+				&& float.TryParse( p[3], out var sz ) )
+			{
+				scale = new Vector3( sx / 50f, sy / 50f, sz / 50f );
+				offsetZ = sz * 0.5f;
+			}
+		}
+		else if ( SelectedBuildPreset.StartsWith( "spawn", StringComparison.OrdinalIgnoreCase ) || SelectedBuildPreset.StartsWith( "lobbyspawn", StringComparison.OrdinalIgnoreCase ) )
+		{
+			scale = new Vector3( 0.55f, 0.55f, 1.4f );
+			offsetZ = 35f;
+		}
+		else if ( SelectedBuildPreset.StartsWith( "holo", StringComparison.OrdinalIgnoreCase ) )
+		{
+			scale = new Vector3( 1.6f, 0.25f, 0.9f );
+			offsetZ = 95f;
+		}
+
+		_buildGhost.WorldPosition = pos + Vector3.Up * offsetZ;
+		_buildGhost.WorldRotation = Rotation.FromYaw( BuildPreviewYaw );
+		_buildGhost.LocalScale = scale;
+		if ( _buildGhostRenderer.IsValid() )
+			_buildGhostRenderer.Tint = new Color( 0.18f, 0.92f, 1f, 0.55f );
 	}
 }

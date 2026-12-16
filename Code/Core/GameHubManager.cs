@@ -1413,6 +1413,14 @@ public sealed class GameHubManager : Component, Component.INetworkListener
 		Log.Info( $"[SidetronAdmin] {result}" );
 	}
 
+	[Rpc.Host]
+	public void PlaceBuildItemRpc( string preset, Vector3 pos, float yaw, string colorHex, string holoText )
+	{
+		if ( !Networking.IsHost ) return;
+		var result = AdminCommandSystem.PlaceBuildItem( this, Rpc.Caller, preset, pos, yaw, colorHex, holoText );
+		LastAdminFeedback = result;
+	}
+
 	[ConCmd( "hub_cmd", Help = "Führt einen Sidetron Admin-Befehl aus (z.B. 'hub_cmd /map create arena1')." )]
 	public static void ConCmdAdminExec( string a1 = "", string a2 = "", string a3 = "", string a4 = "", string a5 = "", string a6 = "" )
 	{

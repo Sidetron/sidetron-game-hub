@@ -1,10 +1,23 @@
-# Sidetron Game Hub — Alle Befehle & Modul-Doku
+# Sidetron Game Hub — Alle Befehle & Bau-Modus Doku
 
-Alle Befehle funktionieren **im laufenden Spiel (`Play / F5`)** sowohl lokal im **s&box Editor** als auch auf dem **Dedicated Server**.
+Alle Befehle & Bau-Tools funktionieren **im laufenden Spiel (`Play / F5`)** sowohl lokal im **s&box Editor** als auch auf dem **Dedicated Server**.
 
 ---
 
-## 1. Wo gebe ich Befehle ein?
+## 0. Fly-Modus, Bau-Gun & Q-Menü (wie Sandbox!)
+
+| Taste | Aktion |
+|---|---|
+| **`Q`** | Öffnet das **Bau-Menü (`Q-Menü`)** mit Blöcken, Farben, Spawnpunkten, JumpPads, Zonen & Hologrammen |
+| **`V`** | **Fly-Modus (Noclip)** AN/AUS (`Space` = hoch, `Strg` = runter, `Shift` = Turbo-Flug) |
+| **`Linksklick`** | Platziert das ausgewählte Objekt/Zone/Hologramm an der türkisen **3D-Vorschau** |
+| **`Rechtsklick`** | Macht das zuletzt platzierte Element rückgängig (`Undo`) |
+| **`R`** | Dreht die Vorschau um `15°` |
+| **`F2`** | Öffnet die Admin-Befehlszeile (`/map`, `/game`, `/lobby`) |
+
+---
+
+## 1. Wo gebe ich Text-Befehle ein?
 
 1. **In-Game Admin-Menü (`F2` oder `TAB` → `Map / Admin (F2)`):**
    - Befehle starten mit `/` (z. B. `/map create arena1`, `/game disable crown_chase`).

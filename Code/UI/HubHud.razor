@@ -635,11 +635,132 @@
 		</div>
 	}
 
+	@if ( local.IsValid() && (local.IsFlyMode || local.IsBuildGunActive) && !local.IsBuildMenuOpen )
+	{
+		<div class="build-pill">
+			<label class="bp-mode">@(local.IsFlyMode ? "FLY: AN (V)" : "FLY: AUS (V)") · @(local.IsBuildGunActive ? $"BAU-GUN: {local.SelectedBuildPreset}" : "BAU-GUN: AUS")</label>
+			<label class="bp-hint">Q: Bau-Menü · Linksklick: Platzieren · Rechtsklick: Undo · R: Drehen (@($"{local.BuildPreviewYaw:0}°"))</label>
+		</div>
+	}
+
+	@if ( local.IsValid() && local.IsBuildMenuOpen )
+	{
+		<div class="qmenu-overlay">
+			<div class="qmenu-modal">
+				<div class="qmenu-head">
+					<label class="qmenu-title">BAU-MENÜ &amp; BAU-GUN (Q)</label>
+					<div class="qmenu-toggles">
+						<div class="btn @(local.IsFlyMode ? "active-green" : "secondary")" onclick="@(() => { local.IsFlyMode = !local.IsFlyMode; })">
+							@(local.IsFlyMode ? "Fly: AN (V)" : "Fly: AUS (V)")
+						</div>
+						<div class="btn @(local.IsBuildGunActive ? "active-green" : "primary")" onclick="@(() => { local.IsBuildGunActive = !local.IsBuildGunActive; })">
+							@(local.IsBuildGunActive ? "Bau-Gun: AN" : "Bau-Gun: AUS")
+						</div>
+						<div class="btn danger" onclick="@(() => { local.IsBuildMenuOpen = false; })">Schließen (Q)</div>
+					</div>
+				</div>
+
+				<div class="qmenu-tabs">
+					<div class="btn @(_qTab == 0 ? "primary" : "secondary")" onclick="@(() => _qTab = 0)">Blöcke &amp; Formen</div>
+					<div class="btn @(_qTab == 1 ? "primary" : "secondary")" onclick="@(() => _qTab = 1)">Spawns &amp; Elemente</div>
+					<div class="btn @(_qTab == 2 ? "primary" : "secondary")" onclick="@(() => _qTab = 2)">Hologramme &amp; Map</div>
+				</div>
+
+				<div class="qmenu-colors">
+					@foreach ( var hex in new[] { "#38bdf8", "#f97316", "#facc15", "#22c55e", "#a855f7", "#ef4444", "#334155" } )
+					{
+						<div class="color-swatch @(local.SelectedBuildColor == hex ? "selected" : "")" style="background-color: @hex;" onclick="@(() => { local.SelectedBuildColor = hex; })"></div>
+					}
+				</div>
+
+				@if ( _qTab == 0 )
+				{
+					<div class="qmenu-grid">
+						<div class="qitem @(local.SelectedBuildPreset == "block:180:180:40" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "block:180:180:40" ))">
+							<label class="qi-title">Plattform</label><label class="qi-sub">180 × 180 × 40</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "block:360:360:40" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "block:360:360:40" ))">
+							<label class="qi-title">Großer Boden</label><label class="qi-sub">360 × 360 × 40</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "block:220:40:120" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "block:220:40:120" ))">
+							<label class="qi-title">Mauer / Wand</label><label class="qi-sub">220 × 40 × 120</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "block:60:60:200" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "block:60:60:200" ))">
+							<label class="qi-title">Säule / Turm</label><label class="qi-sub">60 × 60 × 200</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "block:280:90:30" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "block:280:90:30" ))">
+							<label class="qi-title">Steg / Brücke</label><label class="qi-sub">280 × 90 × 30</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "block:140:40:85" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "block:140:40:85" ))">
+							<label class="qi-title">Deckung (PvP)</label><label class="qi-sub">140 × 40 × 85</label>
+						</div>
+					</div>
+				}
+				else if ( _qTab == 1 )
+				{
+					<div class="qmenu-grid">
+						<div class="qitem @(local.SelectedBuildPreset == "spawn" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "spawn" ))">
+							<label class="qi-title">In-Game Spawn</label><label class="qi-sub">Spieler-Startpunkt</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "lobbyspawn" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "lobbyspawn" ))">
+							<label class="qi-title">Lobby Spawn</label><label class="qi-sub">Lobby-Startpunkt</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "zone:hill:150" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "zone:hill:150" ))">
+							<label class="qi-title">Hill / Krone</label><label class="qi-sub">King of the Hill Zone</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "zone:coin:80" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "zone:coin:80" ))">
+							<label class="qi-title">Gold-Münze</label><label class="qi-sub">Coin Rush Spawn</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "zone:diamond:80" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "zone:diamond:80" ))">
+							<label class="qi-title">Diamant</label><label class="qi-sub">Bonus-Item</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "zone:jumppad:140:680" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "zone:jumppad:140:680" ))">
+							<label class="qi-title">JumpPad</label><label class="qi-sub">Sprung-Plattform</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "zone:target:70" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "zone:target:70" ))">
+							<label class="qi-title">Zielscheibe</label><label class="qi-sub">Sniper-Ziel</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "zone:bumper:100" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "zone:bumper:100" ))">
+							<label class="qi-title">Bumper</label><label class="qi-sub">Rückstoß-Pad</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "votepad:0" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "votepad:0" ))">
+							<label class="qi-title">Vote-Pad #1</label><label class="qi-sub">Für Custom Lobbies</label>
+						</div>
+						<div class="qitem @(local.SelectedBuildPreset == "wardrobe" ? "selected" : "")" onclick="@(() => SelectBuildTool( local, "wardrobe" ))">
+							<label class="qi-title">Avatar-Shop</label><label class="qi-sub">Garderoben-Podest</label>
+						</div>
+					</div>
+				}
+				else
+				{
+					<div class="qmenu-holo-box">
+						<label class="qh-label">3D-Hologramm Text (Format: Titel|Untertitel):</label>
+						<div class="admin-input-row">
+							<TextEntry Value:bind="@_holoDraftText" Placeholder="WILLKOMMEN|Wähle ein Spiel" />
+							<div class="btn primary" onclick="@(() => { local.SelectedHoloText = string.IsNullOrWhiteSpace( _holoDraftText ) ? "SIDETRON|Info" : _holoDraftText; SelectBuildTool( local, "holo" ); })">
+								Hologramm-Tool wählen
+							</div>
+						</div>
+						<div class="qmenu-tabs" style="margin-top: 8px;">
+							<div class="btn secondary" onclick="@(() => RunAdminCmd( "/map setborder 650 circle" ))">Border 650</div>
+							<div class="btn secondary" onclick="@(() => RunAdminCmd( "/map setborder 900 circle" ))">Border 900</div>
+							<div class="btn secondary" onclick="@(() => RunAdminCmd( "/map setborder 1200 box" ))">Border 1200 Box</div>
+							<div class="btn active-green" onclick="@(() => RunAdminCmd( "/map save" ))">Map Speichern</div>
+							<div class="btn danger" onclick="@(() => { local.IsBuildGunActive = false; local.IsFlyMode = false; local.IsBuildMenuOpen = false; RunAdminCmd( "/map done" ); })">Bau-Modus Beenden</div>
+						</div>
+					</div>
+				}
+			</div>
+		</div>
+	}
+
 </root>
 
 @code
 {
 	private int _wardrobeTab;
+	private int _qTab;
+	private string _holoDraftText = "SIDETRON|Info";
 	private bool _showAdminConsole;
 	private string _adminCmdText = string.Empty;
 	private Sandbox.UI.TextEntry _cmdInput;
@@ -651,6 +772,14 @@
 		{
 			_showAdminConsole = !_showAdminConsole;
 		}
+	}
+
+	private void SelectBuildTool( HubPlayer local, string preset )
+	{
+		local.SelectedBuildPreset = preset;
+		local.IsBuildGunActive = true;
+		local.IsBuildMenuOpen = false;
+		HubAudioManager.PlayUi( HubAudioManager.SfxVoteClick );
 	}
 
 	private void RunAdminCmd( string cmd )
@@ -676,7 +805,14 @@
 		var hash = new HashCode();
 		hash.Add( showScoreboard );
 		hash.Add( _wardrobeTab );
+		hash.Add( _qTab );
 		hash.Add( _showAdminConsole );
+		hash.Add( local.IsValid() && local.IsBuildMenuOpen );
+		hash.Add( local.IsValid() && local.IsFlyMode );
+		hash.Add( local.IsValid() && local.IsBuildGunActive );
+		hash.Add( local.IsValid() ? local.SelectedBuildPreset : string.Empty );
+		hash.Add( local.IsValid() ? local.SelectedBuildColor : string.Empty );
+		hash.Add( local.IsValid() ? local.BuildPreviewYaw : 0f );
 		hash.Add( gm.IsValid() ? gm.LastAdminFeedback : string.Empty );
 		hash.Add( HubAudioManager.Instance?.IsMusicMuted ?? false );
 
